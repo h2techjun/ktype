@@ -1,0 +1,21 @@
+{
+  "id": "/ktype/",
+  "name": "K-Type 한글 타자 · Korean Typing",
+  "short_name": "K-Type",
+  "description": "15초 스피드체크로 시작하는 한글 두벌식·천지인 타자 연습. 자모가 음절로 조립되는 과정을 보여 주고, 영어 UI로 한국어를 배우는 외국인도 바로 칠 수 있다. A Korean typing trainer that shows how jamo assemble into syllables.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/ktype/",
+  "scope": "/ktype/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07080b",
+  "theme_color": "#07080b",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "/ktype/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ktype/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ktype/icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/ktype/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
