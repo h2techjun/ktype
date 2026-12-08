@@ -62,7 +62,7 @@ const EN_TYPABLE = /^[a-zA-Z0-9]$/;
 
 /** 이 키가 타이핑 입력으로 쓰이는가(물리 키보드 가드 · 가상 자판 공통). */
 export function isTypableKey(lang: Lang, code: string, key: string, shift: boolean): boolean {
-  if (key === "Backspace" || key === " " || code === "Space") return true;
+  if (key === "Backspace" || code === "Backspace" || key === " " || code === "Space") return true;
   if (PUNCT.test(key)) return true;
   return lang === "en" ? EN_TYPABLE.test(key) : keyToJamo(code, shift) !== null;
 }
@@ -81,7 +81,7 @@ function withJamo(t: TapState, jamo: string): TapState {
 
 /** 물리 키 하나 적용. */
 export function applyType(s: TypeState, code: string, key: string, shift: boolean): TypeState {
-  if (key === "Backspace") {
+  if (key === "Backspace" || code === "Backspace") {
     return s.lang === "ko"
       ? { ...s, ime: applyBackspace(s.ime), tap: { ...s.tap, jamos: s.tap.jamos.slice(0, -1), seq: "", key: null, cycle: 0 } }
       : { ...s, buf: s.buf.slice(0, -1) };

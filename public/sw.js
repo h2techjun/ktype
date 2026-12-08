@@ -8,7 +8,7 @@
  * 캐시 이름을 올리면 activate 에서 옛 캐시를 지운다. 게임 로직은 전부 클라이언트라
  * 셸만 있으면 오프라인에서도 끝까지 돈다.
  */
-const CACHE = "ktype-v1";
+const CACHE = "ktype-v2";
 const BASE = "/ktype/";
 const SHELL = [BASE, BASE + "manifest.webmanifest"];
 

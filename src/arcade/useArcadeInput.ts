@@ -9,7 +9,8 @@ export function useArcadeInput(lang: Lang, dispatch: (a: InputAction) => void): 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // 브라우저 단축키(Ctrl+R, Ctrl+C 등)는 가로채지 않는다.
-      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+      // OS 한글 IME 가 켜져 있어도 물리 키코드(e.code)로 자체 조합한다.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (!isTypableKey(lang, e.code, e.key, e.shiftKey)) return;
       e.preventDefault();
       sound.unlock();

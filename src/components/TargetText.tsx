@@ -10,13 +10,22 @@ type CellStatus = "correct" | "wrong" | "cursor" | "pending";
 
 export function TargetText({ target, typed, lang, done }: { target: string; typed: TypeState; lang: Lang; done?: boolean }) {
   const text = typeText(typed);
-  // 완성 보여주기 — 마지막 음절이 아직 조합 상태여도 전부 정타로 칠한다(커서 없음).
-  const cursorIndex = done ? -1 : committedCount(typed);
   const cells = Array.from(target);
   const typedCells = Array.from(text);
   const tiles = cells.length <= TILE_MAX;
-
   const eq = (a: string, b: string) => (lang === "en" ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+  // 완성 보여주기 — 마지막 음절이 아직 조합 상태여도 전부 정타로 칠한다(커서 없음).
+  // 조합 중인 현재 글자가 이미 목표 글자와 완전히 일치하면("잘" 완성 직후 등)
+  // 초록 완료로 보여주고 커서를 다음 칸(공백·다음 음절)으로 미리 전진시켜 혼란을 막는다.
+  const baseCursor = committedCount(typed);
+  const composingMatches =
+    !done &&
+    baseCursor < cells.length &&
+    baseCursor < typedCells.length &&
+    eq(typedCells[baseCursor], cells[baseCursor]);
+  const cursorIndex = done ? -1 : composingMatches ? baseCursor + 1 : baseCursor;
+
   const statusOf = (ch: string, i: number): CellStatus => {
     if (done) return "correct";
     if (i === cursorIndex) return "cursor";
@@ -50,9 +59,23 @@ const TILE_STYLE: Record<CellStatus, CSSProperties> = {
   wrong: { background: "var(--color-danger-bg)", color: "#fecaca", border: "2px solid var(--color-danger)", boxShadow: "0 3px 0 0 #3b0f18", textDecoration: "underline wavy" },
 };
 
-/** 타일 — 게임 톤의 핵심 그래픽. 공백은 좁은 투명 칸으로 둬 단어 경계를 보여준다. */
+/** 타일 — 게임 톤의 핵심 그래픽. 공백은 평소에 좁은 간격이지만, 커서가 오면 ␣ 타일로
+ *  띄어쓰기 차례임을 명확히 알려 준다. */
 function Tile({ ch, shown, status, ghost }: { ch: string; shown: string; status: CellStatus; ghost: boolean }) {
-  if (ch === " ") return <span className="block w-3" aria-hidden />;
+  if (ch === " ") {
+    if (status === "cursor") {
+      return (
+        <span
+          className="ktype-tile-cursor flex h-12 min-w-10 items-center justify-center rounded-xl px-2 text-lg font-black transition-all duration-150 sm:h-14 sm:min-w-12"
+          style={TILE_STYLE.cursor}
+          aria-label="space"
+        >
+          ␣
+        </span>
+      );
+    }
+    return <span className="block w-3" aria-hidden />;
+  }
   return (
     <span
       className={`relative flex h-12 min-w-12 items-center justify-center rounded-xl px-1.5 text-2xl font-black transition-colors duration-150 sm:h-14 sm:min-w-14 sm:text-3xl ${status === "cursor" ? "ktype-tile-cursor" : status === "correct" ? "ktype-tile-pop" : ""}`}
@@ -84,7 +107,7 @@ function Underlined({ ch, status }: { ch: string; status: CellStatus }) {
         minWidth: ch === " " ? "0.4em" : undefined,
       }}
     >
-      {ch === " " ? " " : ch}
+      {ch === " " ? (status === "cursor" ? "␣" : " ") : ch}
     </span>
   );
 }

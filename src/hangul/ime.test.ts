@@ -6,6 +6,7 @@ import {
   applyBackspace,
   commit,
   imeText,
+  nextExpectedJamo,
   typeJamos,
 } from "./ime";
 
@@ -132,6 +133,22 @@ describe("commit / applyLiteral (공백·비자모)", () => {
     s = applyJamo(s, "ㅎ");
     s = applyJamo(s, "ㅏ");
     expect(imeText(s)).toBe("안녕 하");
+  });
+});
+
+describe("nextExpectedJamo (다음 눌러야 할 자모 안내)", () => {
+  it("받침 음절 완성 직후에도 다음 공백·초성을 정확히 안내한다", () => {
+    const s1 = typeJamosState("ㅈㅏㄹ"); // "잘" 완성 (composing)
+    expect(nextExpectedJamo("잘 먹겠습니다", s1)).toBe(" ");
+
+    let s2 = applyLiteral(s1, " ");
+    for (const j of Array.from("ㅁㅓㄱ")) s2 = applyJamo(s2, j); // "잘 먹"
+    expect(nextExpectedJamo("잘 먹겠습니다", s2)).toBe("ㄱ");
+  });
+
+  it("연음(겹받침 결합 중간 상태)에서도 다음 모음을 정확히 안내한다", () => {
+    const s = typeJamosState("ㅁㅓㄱㅅ"); // "멗" 상태 (목표: "먹습니다")
+    expect(nextExpectedJamo("먹습니다", s)).toBe("ㅡ");
   });
 });
 

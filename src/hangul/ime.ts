@@ -243,16 +243,16 @@ export function jamoSequence(text: string): string[] {
   return out;
 }
 
-/** 목표 텍스트에서 현재 상태 다음에 눌러야 할 자모 하나. 없으면 null. */
+/** 목표 텍스트에서 현재 상태 다음에 눌러야 할 자모 하나. 없으면 null.
+ *  전체 자모 시퀀스로 비교해야 받침 음절 완성 직후("잘" → " ", "먹" → "ㄱ")와
+ *  연음 중간 상태("먹습니다"의 "멗" → "ㅡ")에서도 다음 키가 정확히 나온다. */
 export function nextExpectedJamo(target: string, s: ImeState): string | null {
-  const cells = Array.from(s.committed);
-  const syllIndex = cells.length;
-  const targetCells = Array.from(target);
-  if (syllIndex >= targetCells.length) return null;
-  const targetSeq = jamoSequence(targetCells[syllIndex]);
-  const composingChar = renderComposing(s.composing);
-  const doneLen = composingChar ? jamoSequence(composingChar).length : 0;
-  return targetSeq[doneLen] ?? null;
+  const targetSeq = jamoSequence(target);
+  const typedSeq = jamoSequence(imeText(s));
+  for (let i = 0; i < typedSeq.length; i += 1) {
+    if (typedSeq[i] !== targetSeq[i]) return targetSeq[i] ?? null;
+  }
+  return targetSeq[typedSeq.length] ?? null;
 }
 
 // ── 테스트·편의 헬퍼 ────────────────────────────────────────────────────
