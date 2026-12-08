@@ -4,6 +4,7 @@ import { overallStat } from "../lib/progress";
 import type { Lang } from "../typing/engine";
 import { Mascot } from "./Mascot";
 import { LangToggle } from "./LangToggle";
+import { SoundToggle } from "./ToolbarControls";
 
 // 홈 허브 — 두 언어 축.
 //   uiLang(화면 언어) = 버튼·설명,  targetLang(연습 언어) = 타이핑 대상.
@@ -70,6 +71,7 @@ export function HomeScreen({ onQuick, onPractice, onGame }: { onQuick: () => voi
           ← {t.quick}
         </button>
         <div className="flex items-center gap-2">
+        <SoundToggle uiLang={uiLang} />
         <span className="text-[11px]" style={{ color: "var(--color-text-muted)" }}>{t.displayLabel}</span>
         <LangToggle value={uiLang} onChange={setUiLang} ariaLabel={t.displayLabel} />
         </div>

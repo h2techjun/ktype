@@ -1,0 +1,111 @@
+import type { TypingStage, TypingItem } from "../types";
+
+export type EnRow = [text: string, gloss: string];
+export const makeEnItems = (rows: EnRow[]): TypingItem[] =>
+  rows.map(([text, gloss]) => ({ text, gloss }));
+
+// 영문 단어 Part 1 (테마 1~6, 270단어 — 한국어 뜻 완비)
+export const EN_WORDS_PART1: TypingStage[] = [
+  {
+    id: "en-word-common",
+    kind: "word",
+    order: 1,
+    title: { ko: "기본 필수 단어", en: "Common essentials" },
+    items: makeEnItems([
+      ["apple", "사과"], ["house", "집"], ["water", "물"], ["happy", "행복한"], ["music", "음악"],
+      ["friend", "친구"], ["school", "학교"], ["family", "가족"], ["morning", "아침"], ["book", "책"],
+      ["time", "시간"], ["world", "세계"], ["light", "빛"], ["heart", "마음"], ["dream", "꿈"],
+      ["voice", "목소리"], ["story", "이야기"], ["letter", "편지"], ["photo", "사진"], ["promise", "약속"],
+      ["table", "탁자"], ["chair", "의자"], ["window", "창문"], ["mirror", "거울"], ["clock", "시계"],
+      ["paper", "종이"], ["pencil", "연필"], ["wallet", "지갑"], ["phone", "전화기"], ["key", "열쇠"],
+      ["door", "문"], ["room", "방"], ["kitchen", "부엌"], ["pillow", "베개"], ["blanket", "이불"],
+      ["gift", "선물"], ["party", "파티"], ["holiday", "휴일"], ["weekend", "주말"], ["moment", "순간"],
+      ["future", "미래"], ["memory", "기억"], ["habit", "습관"], ["choice", "선택"], ["chance", "기회"],
+    ]),
+  },
+  {
+    id: "en-word-nature",
+    kind: "word",
+    order: 2,
+    title: { ko: "자연 · 날씨", en: "Nature & weather" },
+    items: makeEnItems([
+      ["sun", "해"], ["moon", "달"], ["star", "별"], ["tree", "나무"], ["flower", "꽃"],
+      ["cloud", "구름"], ["river", "강"], ["ocean", "바다"], ["mountain", "산"], ["garden", "정원"],
+      ["forest", "숲"], ["wind", "바람"], ["rain", "비"], ["snow", "눈"], ["rainbow", "무지개"],
+      ["island", "섬"], ["valley", "계곡"], ["season", "계절"], ["sunrise", "일출"], ["breeze", "산들바람"],
+      ["sunset", "노을"], ["leaf", "나뭇잎"], ["root", "뿌리"], ["seed", "씨앗"], ["grass", "잔디"],
+      ["stone", "돌"], ["sand", "모래"], ["wave", "파도"], ["lake", "호수"], ["pond", "연못"],
+      ["cliff", "절벽"], ["cave", "동굴"], ["desert", "사막"], ["jungle", "정글"], ["meadow", "초원"],
+      ["fog", "안개"], ["mist", "옅은 안개"], ["frost", "서리"], ["storm", "폭풍"], ["thunder", "천둥"],
+      ["spring", "봄"], ["summer", "여름"], ["autumn", "가을"], ["winter", "겨울"], ["earth", "지구"],
+    ]),
+  },
+  {
+    id: "en-word-food",
+    kind: "word",
+    order: 3,
+    title: { ko: "음식 · 카페", en: "Food & cafe" },
+    items: makeEnItems([
+      ["bread", "빵"], ["milk", "우유"], ["coffee", "커피"], ["orange", "오렌지"], ["banana", "바나나"],
+      ["cheese", "치즈"], ["salad", "샐러드"], ["noodle", "국수"], ["cookie", "쿠키"], ["dinner", "저녁 식사"],
+      ["butter", "버터"], ["honey", "꿀"], ["peach", "복숭아"], ["tomato", "토마토"], ["potato", "감자"],
+      ["carrot", "당근"], ["pasta", "파스타"], ["dessert", "디저트"], ["latte", "라떼"], ["bakery", "빵집"],
+      ["lemon", "레몬"], ["mango", "망고"], ["grape", "포도"], ["cherry", "체리"], ["berry", "베리"],
+      ["melon", "멜론"], ["onion", "양파"], ["garlic", "마늘"], ["pepper", "후추/고추"], ["ginger", "생강"],
+      ["sugar", "설탕"], ["salt", "소금"], ["sauce", "소스"], ["soup", "수프"], ["steak", "스테이크"],
+      ["pizza", "피자"], ["burger", "버거"], ["sushi", "초밥"], ["curry", "카레"], ["toast", "토스트"],
+      ["muffin", "머핀"], ["donut", "도넛"], ["waffle", "와플"], ["yogurt", "요거트"], ["flavor", "풍미"],
+    ]),
+  },
+  {
+    id: "en-word-verb",
+    kind: "word",
+    order: 4,
+    title: { ko: "핵심 동사", en: "Essential verbs" },
+    items: makeEnItems([
+      ["read", "읽다"], ["write", "쓰다"], ["learn", "배우다"], ["smile", "미소짓다"], ["dream", "꿈꾸다"],
+      ["travel", "여행하다"], ["create", "만들다"], ["listen", "듣다"], ["share", "나누다"], ["focus", "집중하다"],
+      ["explore", "탐험하다"], ["build", "짓다/만들다"], ["think", "생각하다"], ["speak", "말하다"], ["watch", "보다"],
+      ["start", "시작하다"], ["finish", "끝내다"], ["choose", "고르다"], ["change", "바꾸다"], ["grow", "자라다"],
+      ["help", "돕다"], ["trust", "신뢰하다"], ["enjoy", "즐기다"], ["relax", "쉬다"], ["solve", "해결하다"],
+      ["plan", "계획하다"], ["check", "확인하다"], ["send", "보내다"], ["bring", "가져오다"], ["carry", "나르다"],
+      ["open", "열다"], ["close", "닫다"], ["keep", "유지하다"], ["move", "움직이다"], ["reach", "도달하다"],
+      ["stand", "서다"], ["walk", "걷다"], ["climb", "오르다"], ["dance", "춤추다"], ["sing", "노래하다"],
+      ["paint", "그리다"], ["cook", "요리하다"], ["clean", "청소하다"], ["thank", "감사하다"], ["shine", "빛나다"],
+    ]),
+  },
+  {
+    id: "en-word-adj",
+    kind: "word",
+    order: 5,
+    title: { ko: "핵심 형용사", en: "Essential adjectives" },
+    items: makeEnItems([
+      ["bright", "밝은"], ["gentle", "부드러운"], ["strong", "강한"], ["wonderful", "멋진"], ["calm", "차분한"],
+      ["warm", "따뜻한"], ["fresh", "신선한"], ["clever", "영리한"], ["brave", "용감한"], ["kind", "친절한"],
+      ["clean", "깨끗한"], ["clear", "맑은/명확한"], ["quick", "빠른"], ["quiet", "조용한"], ["sweet", "달콤한"],
+      ["soft", "부드러운"], ["smooth", "매끄러운"], ["steady", "안정적인"], ["simple", "단순한"], ["honest", "정직한"],
+      ["polite", "예의 바른"], ["active", "활동적인"], ["creative", "창의적인"], ["curious", "호기심 많은"], ["patient", "인내심 있는"],
+      ["proud", "자랑스러운"], ["glad", "기쁜"], ["safe", "안전한"], ["useful", "유용한"], ["famous", "유명한"],
+      ["modern", "현대적인"], ["classic", "고전적인"], ["cozy", "아늑한"], ["lively", "활기찬"], ["lovely", "사랑스러운"],
+      ["lucky", "운 좋은"], ["smart", "똑똑한"], ["sharp", "예리한"], ["deep", "깊은"], ["wide", "넓은"],
+      ["tall", "키 큰"], ["light", "가벼운"], ["heavy", "무거운"], ["pure", "순수한"], ["noble", "고귀한"],
+    ]),
+  },
+  {
+    id: "en-word-work",
+    kind: "word",
+    order: 6,
+    title: { ko: "직장 · 비즈니스", en: "Work & business" },
+    items: makeEnItems([
+      ["office", "사무실"], ["meeting", "회의"], ["report", "보고서"], ["project", "프로젝트"], ["budget", "예산"],
+      ["client", "고객"], ["market", "시장"], ["design", "디자인"], ["team", "팀"], ["goal", "목표"],
+      ["schedule", "일정"], ["deadline", "마감일"], ["feedback", "피드백"], ["contract", "계약"], ["growth", "성장"],
+      ["strategy", "전략"], ["launch", "출시"], ["review", "검토"], ["career", "경력"], ["partner", "파트너"],
+      ["manager", "매니저"], ["leader", "리더"], ["colleague", "동료"], ["salary", "급여"], ["bonus", "보너스"],
+      ["profit", "수익"], ["revenue", "매출"], ["cost", "비용"], ["value", "가치"], ["brand", "브랜드"],
+      ["product", "제품"], ["service", "서비스"], ["quality", "품질"], ["result", "결과"], ["impact", "영향"],
+      ["vision", "비전"], ["mission", "사명"], ["agenda", "안건"], ["brief", "요약"], ["draft", "초안"],
+      ["invoice", "청구서"], ["quote", "견적"], ["proposal", "제안서"], ["patent", "특허"], ["global", "글로벌"],
+    ]),
+  },
+];

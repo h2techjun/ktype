@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGameStore, ITEM_HOLD_MS } from "../store/useGameStore";
 import { isTypableKey, type Lang } from "../typing/engine";
 import { sound } from "../lib/sound";
 import type { Mood } from "../components/Mascot";
 
 // 연습·스피드체크가 공유하는 타이핑 입력 훅 —
-//   물리 키보드 → 스토어, 100ms 타이머 틱, 히트 종류별 사운드, 마스코트 표정·흔들림.
-// 같은 로직이 두 화면에 복사돼 있으면 사운드 하나 바꿀 때 한쪽을 빠뜨린다.
-export function useTypingKeys(lang: Lang, active: boolean): { mood: Mood; shake: boolean; wrong: string | null } {
+//   물리 키보드 → 스토어, 100ms 타이머 틱, 히트 종류별 사운드, 마스코트 표정·흔들림, 키캡 눌림 피드백.
+export function useTypingKeys(
+  lang: Lang,
+  active: boolean,
+): { mood: Mood; shake: boolean; wrong: string | null; pressedCode: string | null } {
   const hitSeq = useGameStore((s) => s.hitSeq);
   const lastHit = useGameStore((s) => s.lastHit);
   const combo = useGameStore((s) => s.combo);
@@ -16,6 +18,8 @@ export function useTypingKeys(lang: Lang, active: boolean): { mood: Mood; shake:
   const [mood, setMood] = useState<Mood>("idle");
   const [shake, setShake] = useState(false);
   const [wrong, setWrong] = useState<string | null>(null);
+  const [pressedCode, setPressedCode] = useState<string | null>(null);
+  const pressTimer = useRef<number | null>(null);
 
   // 완성 보여주기 — ITEM_HOLD_MS 뒤 자동으로 다음 아이템(빠른 타자는 키 입력으로 먼저 넘어간다).
   useEffect(() => {
@@ -27,14 +31,21 @@ export function useTypingKeys(lang: Lang, active: boolean): { mood: Mood; shake:
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      // 브라우저 단축키(Ctrl+R, Ctrl+C, Cmd+W 등)는 가로채지 않는다.
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!isTypableKey(lang, e.code, e.key, e.shiftKey)) return;
       e.preventDefault();
       sound.unlock();
+      setPressedCode(e.code);
+      if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
+      pressTimer.current = window.setTimeout(() => setPressedCode(null), 130);
       useGameStore.getState().pressKey(e.code, e.key, e.shiftKey);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (pressTimer.current !== null) window.clearTimeout(pressTimer.current);
+    };
   }, [lang, active]);
 
   useEffect(() => {
@@ -67,7 +78,7 @@ export function useTypingKeys(lang: Lang, active: boolean): { mood: Mood; shake:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hitSeq]);
 
-  return { mood, shake, wrong };
+  return { mood, shake, wrong, pressedCode };
 }
 
 /** 문서(iframe 포함)에 키보드 포커스가 있는가 — 없으면 키를 눌러도 게임에 안 들어온다. */

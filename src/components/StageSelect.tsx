@@ -6,6 +6,7 @@ import { kindStat, overallStat } from "../lib/progress";
 import type { Lang } from "../typing/engine";
 import { Mascot } from "./Mascot";
 import { LangToggle } from "./LangToggle";
+import { SoundToggle } from "./ToolbarControls";
 
 function ProgressBar({ ratio, color }: { ratio: number; color?: string }) {
   return (
@@ -61,6 +62,7 @@ export function StageSelect({ onHome }: { onHome: () => void }) {
   const best = useProgressStore((s) => s.best);
   const stages = stagesFor(targetLang);
   const overall = overallStat(targetLang, best);
+  const startRandomMix = useGameStore((s) => s.startRandomMix);
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col gap-5 px-4 py-7">
@@ -68,7 +70,10 @@ export function StageSelect({ onHome }: { onHome: () => void }) {
         <button onClick={onHome} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>
           ← {uiLang === "en" ? "Home" : "홈"}
         </button>
-        <LangToggle value={uiLang} onChange={setUiLang} ariaLabel="display language" />
+        <div className="flex items-center gap-2">
+          <SoundToggle uiLang={uiLang} />
+          <LangToggle value={uiLang} onChange={setUiLang} ariaLabel="display language" />
+        </div>
       </div>
 
       <header className="flex flex-col items-center gap-3 text-center">
@@ -99,14 +104,48 @@ export function StageSelect({ onHome }: { onHome: () => void }) {
         const ks = stages.filter((s) => s.kind === kind);
         if (ks.length === 0) return null;
         const stat = kindStat(targetLang, kind, best);
+        const totalItems = ks.reduce((acc, s) => acc + s.items.length, 0);
+        const mixCount = kind === "word" ? 30 : kind === "short" ? 15 : 8;
         return (
           <section key={kind} className="flex flex-col gap-2 rounded-2xl p-3" style={{ background: "var(--color-bg-elevated)", border: "1px solid var(--color-border-subtle)" }}>
             <div className="flex items-center gap-2 px-1">
               <span className="text-lg">{KIND_ICON[kind]}</span>
-              <h2 className="flex-1 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>{KIND_LABEL[kind][uiLang]}</h2>
+              <h2 className="flex-1 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>
+                {KIND_LABEL[kind][uiLang]}
+                <span className="ml-1.5 text-[11px] font-medium tabular-nums" style={{ color: "var(--color-text-muted)" }}>
+                  ({totalItems.toLocaleString()}{uiLang === "en" ? " items" : "개"})
+                </span>
+              </h2>
               <span className="text-[11px] tabular-nums" style={{ color: "var(--color-text-muted)" }}>{stat.done}/{stat.total}</span>
             </div>
             <div className="px-1"><ProgressBar ratio={stat.total ? stat.done / stat.total : 0} /></div>
+            {kind !== "position" && (
+              <button
+                type="button"
+                onClick={() => startRandomMix(kind, targetLang)}
+                className="flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left transition-all hover:-translate-y-0.5 active:translate-y-0"
+                style={{
+                  background: "var(--color-accent-bg)",
+                  border: "1px solid var(--color-accent)",
+                  color: "var(--color-text-hero)",
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="text-lg">🎲</span>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-bold">
+                      {uiLang === "en" ? `Random mix (${mixCount})` : `전체 랜덤 믹스 (${mixCount}개 무작위)`}
+                    </span>
+                    <span className="text-[11px]" style={{ color: "var(--color-accent-hover)" }}>
+                      {uiLang === "en"
+                        ? `Shuffled from all ${totalItems.toLocaleString()} items`
+                        : `전체 ${totalItems.toLocaleString()}개 풀에서 매번 새로 출제`}
+                    </span>
+                  </div>
+                </div>
+                <span className="text-lg font-bold" style={{ color: "var(--color-accent-hover)" }}>›</span>
+              </button>
+            )}
             <div className="flex flex-col gap-1.5">
               {ks.map((stage, i) => (
                 <StageCard key={stage.id} stage={stage} index={i} uiLang={uiLang} targetLang={targetLang} />

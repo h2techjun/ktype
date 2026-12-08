@@ -8,7 +8,8 @@ import { sound } from "../lib/sound";
 export function useArcadeInput(lang: Lang, dispatch: (a: InputAction) => void): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      // 브라우저 단축키(Ctrl+R, Ctrl+C 등)는 가로채지 않는다.
+      if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (!isTypableKey(lang, e.code, e.key, e.shiftKey)) return;
       e.preventDefault();
       sound.unlock();

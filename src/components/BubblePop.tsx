@@ -10,6 +10,7 @@ import { sound } from "../lib/sound";
 import { shareResult } from "../lib/share";
 import { ArcadeField, ArcadeInputBar, TOUCH_FIELD_SCALE } from "./ArcadeShell";
 import { Mascot, type Mood } from "./Mascot";
+import { SoundToggle, GlossToggle } from "./ToolbarControls";
 
 const FIELD_H = 440;
 const COLORS = ["#128fe8", "#38bdf8", "#10b981", "#f59e0b", "#ec4899"];
@@ -21,6 +22,7 @@ export function BubblePop({ onExit, uiLang, targetLang }: { onExit: () => void; 
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const touch = useIsTouch();
   const layout = resolveKeyLayout(useSettingsStore((st) => st.keyLayout), touch);
+  const showGloss = useSettingsStore((st) => st.showGloss);
   const typedText = typeText(s.typed);
   const L = gameLabels(uiLang);
   const timeRatio = s.timeLeftMs / BUBBLE_DURATION;
@@ -58,9 +60,11 @@ export function BubblePop({ onExit, uiLang, targetLang }: { onExit: () => void; 
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-3 px-4 py-4">
       <div className="flex items-center justify-between">
         <button onClick={onExit} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>← {L.home}</button>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-3 text-sm">
           <span style={{ color: "var(--color-text-secondary)" }}>{L.popped} <b style={{ color: "var(--color-text-hero)" }}>{s.popped}</b></span>
           <span className="tabular-nums font-bold" style={{ color: "var(--color-text-hero)" }}>{s.score}</span>
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
         </div>
       </div>
 
@@ -93,7 +97,7 @@ export function BubblePop({ onExit, uiLang, targetLang }: { onExit: () => void; 
         }
       >
         {s.bubbles.map((b) => (
-          <BubbleView key={b.id} bubble={b} color={COLORS[b.id % COLORS.length]} typedText={typedText} lang={lang} />
+          <BubbleView key={b.id} bubble={b} color={COLORS[b.id % COLORS.length]} typedText={typedText} lang={lang} showGloss={showGloss} />
         ))}
       </ArcadeField>
 
@@ -112,15 +116,15 @@ export function BubblePop({ onExit, uiLang, targetLang }: { onExit: () => void; 
   );
 }
 
-function BubbleView({ bubble, color, typedText, lang }: { bubble: Bubble; color: string; typedText: string; lang: Lang }) {
+function BubbleView({ bubble, color, typedText, lang, showGloss }: { bubble: Bubble; color: string; typedText: string; lang: Lang; showGloss: boolean }) {
   const isTarget = typedText !== "" && textPrefixMatches(typedText, bubble.word.text, lang);
   const typedLen = isTarget ? Array.from(typedText).length : 0;
   const cells = Array.from(bubble.word.text);
-  const size = 46 + cells.length * 16;
+  const size = 50 + cells.length * 16;
 
   return (
     <div
-      className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xl font-bold"
+      className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full px-1 text-center font-bold"
       style={{
         left: `${bubble.xPct}%`, top: `${bubble.yPct}%`, width: size, height: size,
         background: `radial-gradient(circle at 35% 30%, ${color}cc, ${color}55)`,
@@ -128,9 +132,16 @@ function BubbleView({ bubble, color, typedText, lang }: { bubble: Bubble; color:
         boxShadow: isTarget ? `0 0 20px -2px ${color}` : `0 0 12px -6px ${color}`,
       }}
     >
-      {cells.map((ch, i) => (
-        <span key={i} style={{ color: i < typedLen ? "#fff" : "var(--color-text-hero)" }}>{ch}</span>
-      ))}
+      <span className="text-lg leading-tight">
+        {cells.map((ch, i) => (
+          <span key={i} style={{ color: i < typedLen ? "#fff" : "var(--color-text-hero)" }}>{ch}</span>
+        ))}
+      </span>
+      {showGloss && bubble.word.gloss && (
+        <span className="max-w-full truncate text-[10px] font-medium leading-tight" style={{ color: "#e2e8f0" }}>
+          {bubble.word.gloss}
+        </span>
+      )}
     </div>
   );
 }

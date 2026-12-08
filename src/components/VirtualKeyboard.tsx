@@ -7,8 +7,7 @@ import type { Lang } from "../typing/engine";
 export type KeyLayout = "qwerty" | "cheonjiin";
 
 // 화면 자판 — 물리 키보드가 없는 환경(모바일·태블릿)의 유일한 입력 경로이자,
-// 데스크탑에서는 "다음에 누를 키" 하이라이트로 자판 위치를 가르치는 학습 장치.
-// 두 역할을 한 컴포넌트로 합쳐 연습 모드와 게임 4종이 모두 같은 자판을 쓴다.
+// 데스크탑에서는 "다음에 누를 키" 하이라이트 + 물리 키 눌림 피드백으로 손맛을 주는 장치.
 
 /** 화면 자판이 내보내는 키 입력. 물리 keydown 과 같은 (code,key,shift) 형태. */
 export interface VirtualKey {
@@ -57,6 +56,8 @@ interface Props {
   onTap?: (tap: string) => void;
   /** 다음에 눌러야 할 천지인 키 */
   nextTap?: string | null;
+  /** 물리 키보드에서 방금 눌린 KeyboardEvent.code (키캡 눌림 피드백용) */
+  pressedCode?: string | null;
   /** 게임 화면용 축소 배치 */
   compact?: boolean;
   /** 안내 문구 숨김(공간이 좁은 게임 화면) */
@@ -71,11 +72,11 @@ export function VirtualKeyboard(props: Props) {
   return <QwertyKeyboard {...props} />;
 }
 
-function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props) {
+function QwertyKeyboard({ lang, uiLang, next, pressedCode, onKey, compact, hideHint }: Props) {
   // sticky shift — 한 번 누르면 다음 한 타에만 적용(모바일 표준 동작).
   const [shift, setShift] = useState(false);
   const t = TEXT[uiLang];
-  const keyH = compact ? "h-9" : "h-11 sm:h-12";
+  const keyH = compact ? "h-10" : "h-11 sm:h-12";
   const fontSize = compact ? "text-sm" : "text-base";
 
   const emit = (k: VirtualKey) => {
@@ -108,6 +109,7 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
           {row.map((code) => {
             const cap = DUBEOLSIK_LAYOUT[code];
             const active = isNextKey(code);
+            const pressed = pressedCode === code;
             const label = lang === "ko" ? (shift && cap.shift ? cap.shift : cap.normal) : enCap(code);
             return (
               <button
@@ -118,17 +120,33 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
                   e.preventDefault(); // 포커스 이동·더블탭 확대·스크롤 방지
                   press(code);
                 }}
-                className={`flex ${keyH} min-w-0 flex-1 flex-col items-center justify-center rounded-md ${fontSize} font-medium transition-colors active:scale-95`}
+                className={`relative flex ${keyH} min-w-0 flex-1 items-center justify-center rounded-lg ${fontSize} font-semibold transition-all duration-75 active:translate-y-[2px] ${
+                  pressed ? "translate-y-[2px]" : ""
+                }`}
                 style={{
-                  maxWidth: compact ? 44 : 56,
-                  background: active ? "var(--color-accent)" : "var(--color-bg-card)",
-                  color: active ? "#fff" : "var(--color-text-secondary)",
-                  border: `1px solid ${active ? "var(--color-accent-hover)" : "var(--color-border-subtle)"}`,
+                  maxWidth: compact ? 48 : 56,
+                  background: pressed
+                    ? "var(--color-accent-hover)"
+                    : active
+                      ? "var(--color-accent)"
+                      : "var(--color-bg-card)",
+                  color: pressed || active ? "#fff" : "var(--color-text-secondary)",
+                  border: `1px solid ${
+                    pressed || active ? "var(--color-accent-hover)" : "var(--color-border-default)"
+                  }`,
+                  boxShadow: pressed
+                    ? "0 0 12px -2px var(--color-accent-hover)"
+                    : active
+                      ? "0 2px 0 0 #0a3a5c, 0 0 10px -2px var(--color-accent)"
+                      : "0 2px 0 0 #090b11",
                 }}
               >
                 <span>{label}</span>
-                {lang === "ko" && cap.shift && !compact && (
-                  <span className="text-[9px]" style={{ color: active ? "#e0e0ff" : "var(--color-text-muted)" }}>
+                {lang === "ko" && cap.shift && (
+                  <span
+                    className="absolute right-1 top-0.5 text-[9px] leading-none font-medium"
+                    style={{ color: pressed || active ? "#e0f2fe" : "var(--color-text-muted)" }}
+                  >
                     {cap.shift}
                   </span>
                 )}
@@ -145,6 +163,7 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
           title={t.shift}
           h={keyH}
           active={shift}
+          pressed={pressedCode === "ShiftLeft" || pressedCode === "ShiftRight"}
           onPress={() => setShift((v) => !v)}
         />
         {PUNCT_KEYS.map((p) => (
@@ -154,6 +173,7 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
             title={p.key}
             h={keyH}
             active={next === p.key}
+            pressed={pressedCode === p.code}
             onPress={() => emit({ code: p.code, key: p.key, shift: false })}
           />
         ))}
@@ -163,12 +183,14 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
           h={keyH}
           grow
           active={next === " "}
+          pressed={pressedCode === "Space"}
           onPress={() => emit({ code: "Space", key: " ", shift: false })}
         />
         <FnKey
           label="⌫"
           title={t.back}
           h={keyH}
+          pressed={pressedCode === "Backspace"}
           onPress={() => emit({ code: "Backspace", key: "Backspace", shift: false })}
         />
       </div>
@@ -183,9 +205,6 @@ function QwertyKeyboard({ lang, uiLang, next, onKey, compact, hideHint }: Props)
 }
 
 // ── 천지인 자판 ─────────────────────────────────────────────────────────
-// 실제 휴대전화의 3×4 배열을 그대로 옮긴다. 폰에서 쓰던 방식 그대로 연습해야
-// 배운 것이 실제 입력 속도로 이어진다.
-
 const CJI_TEXT: Record<Lang, { space: string; back: string; hint: string }> = {
   ko: {
     space: "스페이스",
@@ -219,13 +238,14 @@ function CheonjiinKeyboard({
           e.preventDefault();
           onTap(tap);
         }}
-        className={`flex ${keyH} min-w-0 flex-1 items-center justify-center rounded-lg font-bold transition-colors active:scale-95 ${
+        className={`flex ${keyH} min-w-0 flex-1 items-center justify-center rounded-lg font-bold transition-all duration-75 active:translate-y-[2px] ${
           compact ? "text-base" : "text-lg"
         } ${wide ? "flex-[2]" : ""}`}
         style={{
           background: active ? "var(--color-accent)" : "var(--color-bg-card)",
           color: active ? "#fff" : "var(--color-text-secondary)",
-          border: `1px solid ${active ? "var(--color-accent-hover)" : "var(--color-border-subtle)"}`,
+          border: `1px solid ${active ? "var(--color-accent-hover)" : "var(--color-border-default)"}`,
+          boxShadow: active ? "0 2px 0 0 #0a3a5c" : "0 2px 0 0 #090b11",
         }}
       >
         {label}
@@ -243,7 +263,6 @@ function CheonjiinKeyboard({
         </div>
       ))}
       <div className="flex w-full gap-1.5">
-        {/* → = 같은 키를 이어 눌러야 하는 글자("안"+"녕")를 구분하는 커서 이동 */}
         <Key label="→" tap="Commit" />
         <Key label="ㅇㅁ" tap="ㅇㅁ" />
         <Key label="⌫" tap="Backspace" />
@@ -269,6 +288,7 @@ function FnKey({
   h,
   onPress,
   active,
+  pressed,
   grow,
 }: {
   label: string;
@@ -276,6 +296,7 @@ function FnKey({
   h: string;
   onPress: () => void;
   active?: boolean;
+  pressed?: boolean;
   grow?: boolean;
 }) {
   return (
@@ -286,12 +307,21 @@ function FnKey({
         e.preventDefault();
         onPress();
       }}
-      className={`flex ${h} items-center justify-center rounded-md px-2 text-xs font-medium transition-colors active:scale-95 ${grow ? "flex-[3]" : "flex-1"}`}
+      className={`flex ${h} items-center justify-center rounded-lg px-2 text-xs font-semibold transition-all duration-75 active:translate-y-[2px] ${
+        pressed ? "translate-y-[2px]" : ""
+      } ${grow ? "flex-[3]" : "flex-1"}`}
       style={{
         maxWidth: grow ? 200 : 56,
-        background: active ? "var(--color-accent)" : "var(--color-bg-elevated)",
-        color: active ? "#fff" : "var(--color-text-tertiary)",
-        border: `1px solid ${active ? "var(--color-accent-hover)" : "var(--color-border-subtle)"}`,
+        background: pressed
+          ? "var(--color-accent-hover)"
+          : active
+            ? "var(--color-accent)"
+            : "var(--color-bg-elevated)",
+        color: pressed || active ? "#fff" : "var(--color-text-tertiary)",
+        border: `1px solid ${
+          pressed || active ? "var(--color-accent-hover)" : "var(--color-border-default)"
+        }`,
+        boxShadow: pressed ? "none" : "0 2px 0 0 #090b11",
       }}
     >
       {label}

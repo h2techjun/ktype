@@ -10,6 +10,7 @@ import { sound } from "../lib/sound";
 import { shareResult } from "../lib/share";
 import { VirtualKeyboard } from "./VirtualKeyboard";
 import { Mascot, type Mood } from "./Mascot";
+import { SoundToggle, GlossToggle, GlossBadge } from "./ToolbarControls";
 
 export function SpeedRun({ onExit, uiLang, targetLang }: { onExit: () => void; uiLang: Lang; targetLang: Lang }) {
   const lang = targetLang;
@@ -19,6 +20,7 @@ export function SpeedRun({ onExit, uiLang, targetLang }: { onExit: () => void; u
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const touch = useIsTouch();
   const layout = resolveKeyLayout(useSettingsStore((st) => st.keyLayout), touch);
+  const showGloss = useSettingsStore((st) => st.showGloss);
 
   const typedText = typeText(s.typed);
   const L = gameLabels(uiLang);
@@ -61,10 +63,12 @@ export function SpeedRun({ onExit, uiLang, targetLang }: { onExit: () => void; u
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-4 px-4 py-4">
       <div className="flex items-center justify-between">
         <button onClick={onExit} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>← {L.home}</button>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-3 text-sm">
           <span style={{ color: "var(--color-text-secondary)" }}>{L.cleared} <b style={{ color: "var(--color-text-hero)" }}>{s.cleared}</b></span>
           <span style={{ color: s.combo >= 2 ? "var(--color-accent-hover)" : "var(--color-text-muted)" }}>{s.combo}× {lang === "en" ? "combo" : "콤보"}</span>
           <span className="tabular-nums font-bold" style={{ color: "var(--color-text-hero)" }}>{s.score}</span>
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
         </div>
       </div>
 
@@ -73,18 +77,14 @@ export function SpeedRun({ onExit, uiLang, targetLang }: { onExit: () => void; u
       </div>
 
       <div className="relative flex flex-1 flex-col items-center justify-center gap-4">
-        <div className={`text-center ${shakeOn ? "ktype-shake" : ""}`}>
+        <div className={`flex flex-wrap items-center justify-center gap-4 text-center ${shakeOn ? "ktype-shake" : ""}`}>
           <div className="text-6xl font-black tracking-wide">
             {cells.map((ch, i) => (
               <span key={i} style={{ color: i < typedLen ? "var(--color-accent-hover)" : "var(--color-text-hero)" }}>{ch}</span>
             ))}
           </div>
-          {(s.word.roman || s.word.gloss) && (
-            <div className="mt-2 text-sm" style={{ color: "var(--color-text-tertiary)" }}>
-              {s.word.roman && <span className="italic">{s.word.roman}</span>}
-              {s.word.roman && s.word.gloss && " · "}
-              {s.word.gloss}
-            </div>
+          {showGloss && (
+            <GlossBadge gloss={s.word.gloss} roman={s.word.roman} showRoman={uiLang === "en"} />
           )}
         </div>
         <Mascot mood={mood} size={56} />

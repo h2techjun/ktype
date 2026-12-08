@@ -10,6 +10,7 @@ import { sound } from "../lib/sound";
 import { shareResult } from "../lib/share";
 import { ArcadeField, ArcadeInputBar, TOUCH_FIELD_SCALE } from "./ArcadeShell";
 import { Mascot, type Mood } from "./Mascot";
+import { SoundToggle, GlossToggle } from "./ToolbarControls";
 
 const FIELD_H = 440;
 
@@ -20,6 +21,7 @@ export function WordDefense({ onExit, uiLang, targetLang }: { onExit: () => void
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const touch = useIsTouch();
   const layout = resolveKeyLayout(useSettingsStore((st) => st.keyLayout), touch);
+  const showGloss = useSettingsStore((st) => st.showGloss);
   const typedText = typeText(s.typed);
   const L = gameLabels(uiLang);
 
@@ -56,10 +58,12 @@ export function WordDefense({ onExit, uiLang, targetLang }: { onExit: () => void
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-3 px-4 py-4">
       <div className="flex items-center justify-between">
         <button onClick={onExit} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>← {L.home}</button>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-3 text-sm">
           <span style={{ color: "var(--color-text-secondary)" }}>{L.wave} <b style={{ color: "var(--color-accent-hover)" }}>{s.wave}</b></span>
           <span aria-label={`성문 HP ${s.hp}`}>{"🛡️".repeat(Math.max(0, s.hp))}<span style={{ opacity: 0.25 }}>{"▫️".repeat(Math.max(0, MAX_HP - s.hp))}</span></span>
           <span className="tabular-nums font-bold" style={{ color: "var(--color-text-hero)" }}>{s.score}</span>
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
         </div>
       </div>
 
@@ -90,7 +94,7 @@ export function WordDefense({ onExit, uiLang, targetLang }: { onExit: () => void
         <div className="absolute inset-y-0 left-1/2 -translate-x-1/2" style={{ width: 2, background: "var(--color-border-strong)" }} />
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-3xl">🏯</div>
         {s.attackers.map((at) => (
-          <AttackerView key={at.id} attacker={at} typedText={typedText} lang={lang} />
+          <AttackerView key={at.id} attacker={at} typedText={typedText} lang={lang} showGloss={showGloss} />
         ))}
       </ArcadeField>
 
@@ -109,7 +113,7 @@ export function WordDefense({ onExit, uiLang, targetLang }: { onExit: () => void
   );
 }
 
-function AttackerView({ attacker, typedText, lang }: { attacker: Attacker; typedText: string; lang: Lang }) {
+function AttackerView({ attacker, typedText, lang, showGloss }: { attacker: Attacker; typedText: string; lang: Lang; showGloss: boolean }) {
   const isTarget = typedText !== "" && textPrefixMatches(typedText, attacker.word.text, lang);
   const typedLen = isTarget ? Array.from(typedText).length : 0;
   const cells = Array.from(attacker.word.text);
@@ -118,7 +122,7 @@ function AttackerView({ attacker, typedText, lang }: { attacker: Attacker; typed
 
   return (
     <div
-      className="absolute whitespace-nowrap rounded-lg px-2 py-1 text-xl font-bold transition-colors"
+      className="absolute flex items-baseline gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xl font-bold transition-colors"
       style={{
         left: `${xPct}%`, top: `${attacker.laneYPct}%`,
         transform: `translateX(${attacker.side === "left" ? "0" : "-100%"}) translateY(-50%)`,
@@ -128,9 +132,16 @@ function AttackerView({ attacker, typedText, lang }: { attacker: Attacker; typed
         color: danger ? "var(--color-danger)" : "var(--color-text-hero)",
       }}
     >
-      {cells.map((ch, i) => (
-        <span key={i} style={{ color: i < typedLen ? "var(--color-accent-hover)" : undefined }}>{ch}</span>
-      ))}
+      <span>
+        {cells.map((ch, i) => (
+          <span key={i} style={{ color: i < typedLen ? "var(--color-accent-hover)" : undefined }}>{ch}</span>
+        ))}
+      </span>
+      {showGloss && attacker.word.gloss && (
+        <span className="text-[11px] font-medium" style={{ color: "var(--color-text-tertiary)" }}>
+          {attacker.word.gloss}
+        </span>
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { JamoAssembly } from "./JamoAssembly";
 import { Hud } from "./Hud";
 import { VirtualKeyboard } from "./VirtualKeyboard";
 import { Mascot } from "./Mascot";
+import { SoundToggle, GlossToggle, GlossBadge } from "./ToolbarControls";
 
 const SHIFT_HINT: Record<Lang, (base: string, jamo: string) => string> = {
   ko: (base, jamo) => `⇧ Shift + ${base} = ${jamo}`,
@@ -42,10 +43,11 @@ export function TypingScreen() {
 
   const keyLayoutPref = useSettingsStore((s) => s.keyLayout);
   const setKeyLayout = useSettingsStore((s) => s.setKeyLayout);
+  const showGloss = useSettingsStore((s) => s.showGloss);
   const touch = useIsTouch();
   const layout = resolveKeyLayout(keyLayoutPref, touch);
 
-  const { mood, shake, wrong } = useTypingKeys(lang, phase === "playing");
+  const { mood, shake, wrong, pressedCode } = useTypingKeys(lang, phase === "playing");
 
   if (phase !== "playing" || !stage) return null;
 
@@ -70,22 +72,32 @@ export function TypingScreen() {
 
   return (
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-4 px-4 py-5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <button onClick={backToSelect} className="rounded-lg px-3 py-1.5 text-sm transition-colors" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>{uiLang === "en" ? "← List" : "← 목록"}</button>
-        <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{stage.title[uiLang]} · {itemIndex + 1} / {stage.items.length}</span>
+        <span className="text-sm font-medium" style={{ color: "var(--color-text-secondary)" }}>{stage.title[uiLang]} · {itemIndex + 1} / {stage.items.length}</span>
+        <div className="flex items-center gap-1.5">
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
+        </div>
       </div>
 
       <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--color-bg-card)" }}>
         <div className="h-full rounded-full transition-all duration-300" style={{ width: `${progress}%`, background: "var(--color-accent)" }} />
       </div>
 
+      <div className="flex flex-1 flex-col justify-center gap-4">
       <div className="flex items-center justify-between gap-4">
         <div className="ktype-float"><Mascot mood={mood} size={64} /></div>
         <Hud speed={speed} accuracy={accuracy} combo={combo} uiLang={uiLang} />
       </div>
 
       <div className={`relative flex flex-col items-center gap-3 rounded-3xl px-4 py-5 ${shake ? "ktype-shake" : ""}`} style={{ background: "var(--color-bg-card)", border: "1px solid var(--color-border-default)", boxShadow: "0 6px 0 0 #0b0d14" }}>
-        <TargetText target={target} typed={typed} lang={lang} done={itemDone} />
+        <div className="flex w-full flex-wrap items-center justify-center gap-3">
+          <TargetText target={target} typed={typed} lang={lang} done={itemDone} />
+          {showGloss && (
+            <GlossBadge gloss={item?.gloss} roman={item?.roman} showRoman={uiLang === "en"} />
+          )}
+        </div>
         {wrong && (
           <span className="ktype-wrong-chip absolute right-3 top-3 rounded-full px-2.5 py-1 text-sm font-black" style={{ background: "var(--color-danger-bg)", color: "#fecaca", border: "1px solid var(--color-danger)" }}>
             ✗ {wrong}
@@ -96,15 +108,8 @@ export function TypingScreen() {
             ✓
           </span>
         )}
-        {(item?.roman || item?.gloss) && (
-          <div className="text-center text-sm" style={{ color: "var(--color-text-tertiary)" }}>
-            {item?.roman && <span className="italic">{item.roman}</span>}
-            {item?.roman && item?.gloss && <span> · </span>}
-            {item?.gloss && <span>{item.gloss}</span>}
-          </div>
-        )}
         {nextItem && (
-          <div className="text-center text-base" style={{ color: "var(--color-text-muted)", opacity: 0.5 }}>
+          <div className="text-center text-base" style={{ color: "var(--color-text-muted)", opacity: 0.55 }}>
             {uiLang === "en" ? "next" : "다음"} · {nextItem.text}
           </div>
         )}
@@ -118,7 +123,7 @@ export function TypingScreen() {
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex flex-col gap-2 pt-1">
         {lang === "ko" && (
           <div className="flex justify-center gap-1.5">
             {LAYOUT_CHOICES.map((c) => (
@@ -144,6 +149,7 @@ export function TypingScreen() {
           layout={layout}
           next={nextKey}
           nextTap={nextTap}
+          pressedCode={pressedCode}
           onTap={(tap) => {
             sound.unlock();
             useGameStore.getState().tapKey(tap);
@@ -153,6 +159,7 @@ export function TypingScreen() {
             useGameStore.getState().pressKey(k.code, k.key, k.shift);
           }}
         />
+      </div>
       </div>
     </div>
   );

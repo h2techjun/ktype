@@ -17,6 +17,7 @@ import { JamoAssembly } from "./JamoAssembly";
 import { VirtualKeyboard } from "./VirtualKeyboard";
 import { LangToggle } from "./LangToggle";
 import { Mascot } from "./Mascot";
+import { SoundToggle, GlossToggle, GlossBadge } from "./ToolbarControls";
 
 // 첫 화면 = 스피드체크. 메뉴를 고르기 전에 이미 타이핑이 시작돼 있어야 한다.
 // (라이브 실측: 방문자는 언어→모드→스테이지 3단계를 못 넘기고 7초 안에 떠났다.)
@@ -24,7 +25,7 @@ import { Mascot } from "./Mascot";
 //   · 결과 = 등급(동물)·타/분 카운트업·정확도 타일 → 공유·재도전·게임/연습 진입
 const T = {
   ko: {
-    title: "스피드체크", sub: `문장 ${QUICK_ITEM_COUNT}개 · 15초`, practice: "📚 단계별 연습", games: "🎮 게임",
+    title: "스피드체크", sub: `문장 ${QUICK_ITEM_COUNT}개 · 약 15초`, practice: "📚 단계별 연습", games: "🎮 게임",
     hint: "아무 키나 눌러 시작", tapHint: "아래 자판을 눌러 시작", cheonjiin: "📱 천지인", qwerty: "⌨️ 두벌식", focusHint: "여기를 클릭하고 타이핑 ⌨️", next: "다음", cpm: "타/분", acc: "정확도", combo: "콤보",
     best: "내 최고", again: "한 번 더", enter: "Enter ↵", share: "결과 공유", copied: "복사됨 ✓", shared: "공유됨 ✓", failed: "공유 실패",
     shiftHint: (base: string, jamo: string) => `⇧ Shift + ${base} = ${jamo}`, wrongChip: (ch: string) => `✗ ${ch}`,
@@ -33,7 +34,7 @@ const T = {
     toGames: "🎮 게임으로 겨루기", toPractice: "📚 단계별 연습",
   },
   en: {
-    title: "Speed check", sub: `${QUICK_ITEM_COUNT} sentences · 15s`, practice: "📚 Practice", games: "🎮 Games",
+    title: "Speed check", sub: `${QUICK_ITEM_COUNT} sentences · ~15s`, practice: "📚 Practice", games: "🎮 Games",
     hint: "Press any key to start", tapHint: "Tap the keys below to start", cheonjiin: "📱 Cheonjiin", qwerty: "⌨️ 2-set", focusHint: "Click here, then type ⌨️", next: "next", cpm: "CPM", acc: "accuracy", combo: "combo",
     best: "Best", again: "Again", enter: "Enter ↵", share: "Share", copied: "Copied ✓", shared: "Shared ✓", failed: "Failed",
     shiftHint: (base: string, jamo: string) => `⇧ Hold Shift + ${base} for ${jamo}`, wrongChip: (ch: string) => `✗ ${ch}`,
@@ -84,6 +85,8 @@ export function QuickPlay({ onPractice, onGames }: { onPractice: () => void; onG
         <div className="flex items-center gap-1.5">
           <NavChip onClick={onPractice}>{t.practice}</NavChip>
           <NavChip onClick={onGames}>{t.games}</NavChip>
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
           <LangToggle value={uiLang} onChange={setUiLang} ariaLabel="display language" />
         </div>
       </div>
@@ -126,10 +129,11 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
 
   const keyLayoutPref = useSettingsStore((s) => s.keyLayout);
   const setKeyLayout = useSettingsStore((s) => s.setKeyLayout);
+  const showGloss = useSettingsStore((s) => s.showGloss);
   const touch = useIsTouch();
   const layout = resolveKeyLayout(keyLayoutPref, touch);
   const focused = useDocumentFocus();
-  const { mood, shake, wrong } = useTypingKeys(lang, phase === "playing");
+  const { mood, shake, wrong, pressedCode } = useTypingKeys(lang, phase === "playing");
 
   if (phase !== "playing" || !stage) return null;
 
@@ -150,7 +154,7 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
   const shiftFrom = shiftJamo ? shiftBase(shiftJamo) : null;
 
   return (
-    <>
+    <div className="flex flex-1 flex-col justify-center gap-4">
       <div className="ktype-glow-bg" style={{ ["--ktype-glow" as string]: started ? tier.color : "var(--color-accent)" }} aria-hidden />
       {/* 라이브 HUD — 타/분이 주인공. 치는 동안 숫자가 자라는 게 첫 7초의 보상이다. */}
       <div className="flex items-center justify-between gap-3">
@@ -179,7 +183,12 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
         style={{ background: "var(--color-bg-card)", border: "1px solid var(--color-border-default)", boxShadow: "0 6px 0 0 #0b0d14" }}
         onClick={() => { sound.unlock(); window.focus(); }}
       >
-        <TargetText target={target} typed={typed} lang={lang} done={itemDone} />
+        <div className="flex w-full flex-wrap items-center justify-center gap-3">
+          <TargetText target={target} typed={typed} lang={lang} done={itemDone} />
+          {showGloss && (
+            <GlossBadge gloss={item?.gloss} roman={item?.roman} showRoman={uiLang === "en"} />
+          )}
+        </div>
         {wrong && (
           <span className="ktype-wrong-chip absolute right-3 top-3 rounded-full px-2.5 py-1 text-sm font-black" style={{ background: "var(--color-danger-bg)", color: "#fecaca", border: "1px solid var(--color-danger)" }}>
             {t.wrongChip(wrong)}
@@ -190,15 +199,8 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
             ✓
           </span>
         )}
-        {(item?.roman || item?.gloss) && (
-          <div className="text-center text-sm" style={{ color: "var(--color-text-tertiary)" }}>
-            {item?.roman && <span className="italic">{item.roman}</span>}
-            {item?.roman && item?.gloss && <span> · </span>}
-            {item?.gloss && <span>{item.gloss}</span>}
-          </div>
-        )}
         {nextItem && (
-          <div className="text-center text-sm" style={{ color: "var(--color-text-muted)", opacity: 0.55 }}>
+          <div className="text-center text-sm" style={{ color: "var(--color-text-muted)", opacity: 0.6 }}>
             {t.next} · {nextItem.text}
           </div>
         )}
@@ -235,7 +237,7 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-2">
+      <div className="flex flex-col gap-2 pt-1">
         {lang === "ko" && touch && (
           <div className="flex justify-center gap-1.5">
             {(["cheonjiin", "qwerty"] as const).map((v) => (
@@ -261,13 +263,14 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
           layout={layout}
           next={nextKey}
           nextTap={nextTap}
+          pressedCode={pressedCode}
           compact={!touch}
           hideHint
           onTap={(tap) => { sound.unlock(); useGameStore.getState().tapKey(tap); }}
           onKey={(k) => { sound.unlock(); useGameStore.getState().pressKey(k.code, k.key, k.shift); }}
         />
       </div>
-    </>
+    </div>
   );
 }
 

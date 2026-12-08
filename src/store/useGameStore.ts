@@ -10,7 +10,7 @@ import {
   type TypeState,
   type Lang,
 } from "../typing/engine";
-import { findStage, type TypingStage } from "../data";
+import { findStage, stagesFor, KIND_LABEL, type StageKind, type TypingStage } from "../data";
 import { buildQuickStage } from "../quick/quickRound";
 
 // 브라우저 런타임 타임스탬프(워크플로 스크립트가 아닌 앱 코드라 Date.now 사용 가능).
@@ -21,6 +21,8 @@ export type HitKind = "key" | "correct" | "error" | "complete" | null;
 
 /** 아이템 완성 후 완성된 글자를 보여주는 시간(ms). 이 동안 온 키는 다음 아이템으로 바로 넘긴다. */
 export const ITEM_HOLD_MS = 650;
+/** 오타 자동 리셋 직후 습관적으로 누른 Backspace 1회를 흡수하는 보호 시간(ms). */
+const ERROR_BACKSPACE_GUARD_MS = 260;
 
 interface GameState {
   phase: GamePhase;
@@ -45,6 +47,8 @@ interface GameState {
   holdStartMs: number | null;
   /** 방금 버린 오타 글자(피드백 표시용). */
   lastWrong: string | null;
+  /** 마지막 오타 발생 시각(습관적 백스페이스 보호용). */
+  lastErrorMs: number | null;
   // 사운드·이펙트 트리거
   lastHit: HitKind;
   hitSeq: number;
@@ -55,6 +59,8 @@ interface GameState {
   startStage(id: string, lang: Lang): void;
   /** 스피드체크 — 무작위 짧은 문장 3개로 즉시 시작(스테이지 선택 없음). */
   startQuick(lang: Lang): void;
+  /** 전체 랜덤 믹스 — 해당 카테고리 전체 풀에서 무작위로 뽑아 시작. */
+  startRandomMix(kind: StageKind, lang: Lang): void;
   pressKey(code: string, key: string, shift: boolean): void;
   /** 천지인 자판 탭 하나(모바일 입력 경로). */
   tapKey(tap: string): void;
@@ -79,6 +85,7 @@ const freshState = (lang: Lang) => ({
   itemDone: false,
   holdStartMs: null as number | null,
   lastWrong: null as string | null,
+  lastErrorMs: null as number | null,
   lastHit: null as HitKind,
   hitSeq: 0,
 });
@@ -107,6 +114,31 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   startQuick: (lang) => {
     const stage = buildQuickStage(lang);
+    set({ phase: "playing", stageId: stage.id, customStage: stage, lang, ...freshState(lang) });
+  },
+
+  startRandomMix: (kind, lang) => {
+    const pool = stagesFor(lang)
+      .filter((st) => st.kind === kind)
+      .flatMap((st) => st.items);
+    if (pool.length === 0) return;
+    // Fisher-Yates 셔플 후 카테고리별 적정 분량(단어 30 · 짧은글 15 · 긴글 8) 추출
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const count = kind === "word" ? 30 : kind === "short" ? 15 : 8;
+    const stage: TypingStage = {
+      id: `mix:${lang}:${kind}`,
+      kind,
+      order: 0,
+      title: {
+        ko: `🎲 ${KIND_LABEL[kind].ko} 전체 랜덤`,
+        en: `🎲 ${KIND_LABEL[kind].en} random mix`,
+      },
+      items: shuffled.slice(0, Math.min(count, shuffled.length)),
+    };
     set({ phase: "playing", stageId: stage.id, customStage: stage, lang, ...freshState(lang) });
   },
 
@@ -141,8 +173,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (s.phase !== "playing" || !s.currentStage()) return;
     if (key === "Backspace") {
       if (s.itemDone) return;
+      // 오타 자동 리셋 직후 습관적으로 누른 Backspace 1회는 멀쩡한 앞글자를 지우지 않도록 보호한다.
+      if (s.lastErrorMs != null && now() - s.lastErrorMs <= ERROR_BACKSPACE_GUARD_MS) {
+        set({ lastErrorMs: null });
+        return;
+      }
       // 백스페이스 — 통계 미집계. itemPrevCorrect(콤보 high-water)는 낮추지 않는다.
-      set({ typed: applyType(s.typed, code, key, shift) });
+      set({ typed: applyType(s.typed, code, key, shift), lastErrorMs: null });
       return;
     }
     if (s.itemDone) {
@@ -210,11 +247,13 @@ function commitInput(nextTyped: TypeState): void {
 
   if (wrong) {
     const cells = Array.from(after);
+    const ts = now();
     set({
       typed: revertToCorrect(nextTyped, target),
       keystrokes, errorKeys: s.errorKeys + 1, combo: 0,
-      startMs, nowMs: now(),
+      startMs, nowMs: ts,
       lastWrong: cells[cells.length - 1] ?? null,
+      lastErrorMs: ts,
       lastHit: "error", hitSeq,
     });
     return;
@@ -245,6 +284,6 @@ function commitInput(nextTyped: TypeState): void {
   const lastHit: HitKind = syllableCompleted ? "correct" : "key";
   set({
     typed: nextTyped, keystrokes, correctKeys, combo, maxCombo,
-    itemPrevCorrect, startMs, nowMs: now(), lastHit, hitSeq,
+    itemPrevCorrect, startMs, nowMs: now(), lastErrorMs: null, lastHit, hitSeq,
   });
 }

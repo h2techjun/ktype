@@ -10,6 +10,7 @@ import { sound } from "../lib/sound";
 import { shareResult } from "../lib/share";
 import { ArcadeField, ArcadeInputBar, TOUCH_FIELD_SCALE } from "./ArcadeShell";
 import { Mascot, type Mood } from "./Mascot";
+import { SoundToggle, GlossToggle } from "./ToolbarControls";
 
 export function FallingWords({ onExit, uiLang, targetLang }: { onExit: () => void; uiLang: Lang; targetLang: Lang }) {
   const lang = targetLang;
@@ -18,6 +19,7 @@ export function FallingWords({ onExit, uiLang, targetLang }: { onExit: () => voi
   const [mood, setMood] = useState<Mood>("idle");
   const touch = useIsTouch();
   const layout = resolveKeyLayout(useSettingsStore((st) => st.keyLayout), touch);
+  const showGloss = useSettingsStore((st) => st.showGloss);
 
   const typedText = typeText(s.typed);
   const L = gameLabels(uiLang);
@@ -55,10 +57,12 @@ export function FallingWords({ onExit, uiLang, targetLang }: { onExit: () => voi
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-3 px-4 py-4">
       <div className="flex items-center justify-between">
         <button onClick={onExit} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>← {L.home}</button>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex items-center gap-3 text-sm">
           <span style={{ color: "var(--color-text-secondary)" }}>Lv.<b style={{ color: "var(--color-accent-hover)" }}>{s.level}</b></span>
           <span aria-label={`생명 ${s.lives}`}>{"❤️".repeat(Math.max(0, s.lives))}<span style={{ opacity: 0.25 }}>{"🤍".repeat(Math.max(0, 5 - s.lives))}</span></span>
           <span className="tabular-nums font-bold" style={{ color: "var(--color-text-hero)" }}>{s.score}</span>
+          <GlossToggle uiLang={uiLang} />
+          <SoundToggle uiLang={uiLang} />
         </div>
       </div>
 
@@ -74,7 +78,7 @@ export function FallingWords({ onExit, uiLang, targetLang }: { onExit: () => voi
       >
         <Stars />
         {s.fallers.map((f) => (
-          <FallerView key={f.id} faller={f} typedText={typedText} lang={lang} />
+          <FallerView key={f.id} faller={f} typedText={typedText} lang={lang} showGloss={showGloss} />
         ))}
         {s.fx && <KillBurst xPct={s.fx.xPct} y={s.fx.y} />}
       </ArcadeField>
@@ -94,7 +98,7 @@ export function FallingWords({ onExit, uiLang, targetLang }: { onExit: () => voi
   );
 }
 
-function FallerView({ faller, typedText, lang }: { faller: Faller; typedText: string; lang: Lang }) {
+function FallerView({ faller, typedText, lang, showGloss }: { faller: Faller; typedText: string; lang: Lang; showGloss: boolean }) {
   const isTarget = typedText !== "" && textPrefixMatches(typedText, faller.word.text, lang);
   const typedLen = isTarget ? Array.from(typedText).length : 0;
   const cells = Array.from(faller.word.text);
@@ -102,7 +106,7 @@ function FallerView({ faller, typedText, lang }: { faller: Faller; typedText: st
 
   return (
     <div
-      className="absolute -translate-x-1/2 whitespace-nowrap rounded-lg px-2 py-1 text-2xl font-bold transition-colors"
+      className="absolute flex -translate-x-1/2 items-baseline gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-2xl font-bold transition-colors"
       style={{
         left: `${faller.xPct}%`, top: faller.y,
         background: isTarget ? "var(--color-accent-bg)" : "transparent",
@@ -111,9 +115,16 @@ function FallerView({ faller, typedText, lang }: { faller: Faller; typedText: st
         color: depth > 0.75 ? "var(--color-danger)" : "var(--color-text-hero)",
       }}
     >
-      {cells.map((ch, i) => (
-        <span key={i} style={{ color: i < typedLen ? "var(--color-accent-hover)" : undefined }}>{ch}</span>
-      ))}
+      <span>
+        {cells.map((ch, i) => (
+          <span key={i} style={{ color: i < typedLen ? "var(--color-accent-hover)" : undefined }}>{ch}</span>
+        ))}
+      </span>
+      {showGloss && faller.word.gloss && (
+        <span className="text-xs font-medium" style={{ color: "var(--color-text-tertiary)" }}>
+          {faller.word.gloss}
+        </span>
+      )}
     </div>
   );
 }
