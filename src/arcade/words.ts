@@ -65,10 +65,14 @@ const EXTRA_EN: GameWord[] = (
 
 export const EN_GAME_WORDS: GameWord[] = dedupe([...FROM_EN_CORPUS, ...EXTRA_EN]);
 
-/** 언어·최대 길이에 맞는 단어 하나를 무작위로. (브라우저 런타임이라 Math.random 사용) */
-export function pickWord(lang: Lang, maxLen = 4): GameWord {
+/** 언어·최대 길이에 맞는 단어 하나를 무작위로. exclude 에 담긴 화면 내 중복 단어는 피한다. */
+export function pickWord(lang: Lang, maxLen = 4, exclude?: ReadonlySet<string>): GameWord {
   const all = lang === "en" ? EN_GAME_WORDS : GAME_WORDS;
-  const pool = all.filter((w) => Array.from(w.text).length <= maxLen);
-  const src = pool.length > 0 ? pool : all;
-  return src[Math.floor(Math.random() * src.length)];
+  const byLen = all.filter((w) => Array.from(w.text).length <= maxLen);
+  const base = byLen.length > 0 ? byLen : all;
+  if (exclude && exclude.size > 0) {
+    const unique = base.filter((w) => !exclude.has(w.text));
+    if (unique.length > 0) return unique[Math.floor(Math.random() * unique.length)];
+  }
+  return base[Math.floor(Math.random() * base.length)];
 }

@@ -48,4 +48,10 @@ describe("버블 팝", () => {
     s = bubbleReducer(s, { t: "tick", dt: 40 });
     expect(s.bubbles[0].vx).toBeLessThan(0);
   });
+  it("버블이 1개 이하로 줄면 대기 없이 즉시 리스폰된다", () => {
+    let s = typeKo(withBubble("ko", "별"), "별");
+    expect(s.bubbles).toHaveLength(0);
+    s = bubbleReducer(s, { t: "tick", dt: 16 });
+    expect(s.bubbles.length).toBeGreaterThanOrEqual(1);
+  });
 });

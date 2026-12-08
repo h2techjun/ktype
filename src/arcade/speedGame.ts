@@ -1,15 +1,15 @@
 import {
   emptyType,
   typeText,
-  textPrefixMatches,
   textComplete,
   type TypeState,
   type Lang,
 } from "../typing/engine";
 import { applyInput, isEraseInput, type InputAction } from "./inputAction";
+import { arcadeMatchesAny } from "./match";
 import { pickWord, type GameWord } from "./words";
 
-// 스피드런 — 단어 하나씩 순차 제시, 제한 시간 안에 최대한 많이·빠르게. 오타는 콤보 리셋.
+// 스피드런 — 단어 하나씩 순차 제시, 제한 시간 안에 최대한 많이·빠르게.
 export const SPEED_DURATION = 40000;
 const maxLenFor = (lang: Lang): number => (lang === "en" ? 6 : 4);
 
@@ -18,6 +18,7 @@ export interface SpeedState {
   word: GameWord;
   typed: TypeState;
   score: number;
+  lastPoints: number;
   cleared: number;
   combo: number;
   maxCombo: number;
@@ -38,6 +39,7 @@ export function initSpeed(lang: Lang): SpeedState {
     word: pickWord(lang, maxLenFor(lang)),
     typed: emptyType(lang),
     score: 0,
+    lastPoints: 0,
     cleared: 0,
     combo: 0,
     maxCombo: 0,
@@ -70,11 +72,13 @@ export function speedReducer(s: SpeedState, a: SpeedAction): SpeedState {
 
   if (textComplete(txt, s.word.text, s.lang)) {
     const combo = s.combo + 1;
+    const points = Array.from(s.word.text).length * 10 + Math.min(combo, 20) * 3;
     return {
       ...s,
-      word: pickWord(s.lang, maxLenFor(s.lang)),
+      word: pickWord(s.lang, maxLenFor(s.lang), new Set([s.word.text])),
       typed: emptyType(s.lang),
-      score: s.score + Array.from(s.word.text).length * 10 + combo * 2,
+      score: s.score + points,
+      lastPoints: points,
       cleared: s.cleared + 1,
       combo,
       maxCombo: Math.max(s.maxCombo, combo),
@@ -82,9 +86,10 @@ export function speedReducer(s: SpeedState, a: SpeedAction): SpeedState {
     };
   }
 
-  if (textPrefixMatches(txt, s.word.text, s.lang)) {
+  if (arcadeMatchesAny(nextTyped, [s.word.text])) {
     return { ...s, typed: nextTyped };
   }
 
-  return { ...s, typed: emptyType(s.lang), combo: 0, shake: s.shake + 1 };
+  // 오타 — 이전 정상 입력은 유지(틀린 1타만 거부) + 콤보 리셋
+  return { ...s, typed: s.typed, combo: 0, shake: s.shake + 1 };
 }

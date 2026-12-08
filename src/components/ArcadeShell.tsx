@@ -17,22 +17,26 @@ export function ArcadeField({
   height,
   scale,
   background,
+  fever,
+  shake,
   children,
   overlay,
 }: {
   height: number;
   scale: number;
   background: string;
+  fever?: boolean;
+  shake?: boolean;
   children: ReactNode;
   overlay?: ReactNode;
 }) {
   return (
     <div
-      className="relative w-full overflow-hidden rounded-2xl"
+      className={`relative w-full overflow-hidden rounded-2xl transition-shadow ${fever ? "ktype-fever-glow" : ""} ${shake ? "ktype-shake" : ""}`}
       style={{
         height: Math.round(height * scale),
         background,
-        border: "1px solid var(--color-border-subtle)",
+        border: `1px solid ${fever ? "#f59e0b" : "var(--color-border-subtle)"}`,
       }}
     >
       <div

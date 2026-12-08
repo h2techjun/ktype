@@ -7,10 +7,10 @@ import {
   type Lang,
 } from "../typing/engine";
 import { applyInput, isEraseInput, type InputAction } from "./inputAction";
+import { arcadeMatchesAny } from "./match";
 import { pickWord, type GameWord } from "./words";
 
 // 성문 방어 — 좌/우 가장자리에서 성문(중앙)으로 다가오는 단어를 타이핑해 격파.
-// 성문에 닿으면 HP 감소, HP 0 이면 함락. 웨이브가 오를수록 빨라진다.
 const MAX_HP = 5;
 
 export interface Attacker {
@@ -21,18 +21,30 @@ export interface Attacker {
   laneYPct: number;
 }
 
+export interface DefenseFx {
+  id: number;
+  xPct: number;
+  laneYPct: number;
+  points: number;
+  combo: number;
+  text: string;
+}
+
 export interface DefenseState {
   lang: Lang;
   attackers: Attacker[];
   typed: TypeState;
   hp: number;
   score: number;
+  combo: number;
+  maxCombo: number;
   wave: number;
   elapsedMs: number;
   spawnTimer: number;
   nextId: number;
   status: "playing" | "over";
   fxSeq: number;
+  fx: DefenseFx | null;
   shake: number;
 }
 
@@ -46,13 +58,14 @@ const spawnInterval = (wave: number): number => Math.max(2600 - wave * 180, 1100
 const maxLen = (lang: Lang, wave: number): number =>
   lang === "en" ? Math.min(3 + wave, 7) : Math.min(2 + Math.floor(wave / 2), 4);
 
-function spawn(nextId: number, wave: number, lang: Lang): Attacker {
+function spawn(nextId: number, wave: number, lang: Lang, existing: readonly Attacker[]): Attacker {
+  const exclude = new Set(existing.map((a) => a.word.text));
   return {
     id: nextId,
-    word: pickWord(lang, maxLen(lang, wave)),
+    word: pickWord(lang, maxLen(lang, wave), exclude),
     side: Math.random() < 0.5 ? "left" : "right",
     pos: 0,
-    laneYPct: 18 + Math.random() * 60,
+    laneYPct: 18 + Math.random() * 62,
   };
 }
 
@@ -63,12 +76,15 @@ export function initDefense(lang: Lang): DefenseState {
     typed: emptyType(lang),
     hp: MAX_HP,
     score: 0,
+    combo: 0,
+    maxCombo: 0,
     wave: 1,
     elapsedMs: 0,
-    spawnTimer: 700,
+    spawnTimer: 600,
     nextId: 1,
     status: "playing",
     fxSeq: 0,
+    fx: null,
     shake: 0,
   };
 }
@@ -87,6 +103,7 @@ export function defenseReducer(s: DefenseState, a: DefenseAction): DefenseState 
     let attackers = moved.filter((at) => at.pos < 100);
     const hp = s.hp - breached.length;
     const shake = s.shake + (breached.length > 0 ? 1 : 0);
+    const combo = breached.length > 0 ? 0 : s.combo;
 
     let typed = s.typed;
     const cur = typeText(s.typed);
@@ -96,12 +113,12 @@ export function defenseReducer(s: DefenseState, a: DefenseAction): DefenseState 
     let nextId = s.nextId;
     if (spawnTimer <= 0) {
       spawnTimer += spawnInterval(wave);
-      attackers = [...attackers, spawn(nextId, wave, s.lang)];
+      attackers = [...attackers, spawn(nextId, wave, s.lang, attackers)];
       nextId += 1;
     }
 
     const status = hp <= 0 ? "over" : "playing";
-    return { ...s, attackers, hp, wave, elapsedMs, spawnTimer, nextId, typed, status, shake };
+    return { ...s, attackers, hp, wave, combo, elapsedMs, spawnTimer, nextId, typed, status, shake, fx: null };
   }
 
   if (s.status !== "playing") return s;
@@ -116,20 +133,27 @@ export function defenseReducer(s: DefenseState, a: DefenseAction): DefenseState 
 
   const hit = s.attackers.find((at) => textComplete(txt, at.word.text, s.lang));
   if (hit) {
+    const combo = s.combo + 1;
+    const points = Array.from(hit.word.text).length * 12 + s.wave * 3 + Math.min(combo, 15) * 4;
+    const xPct = hit.side === "left" ? hit.pos * 0.5 : 100 - hit.pos * 0.5;
     return {
       ...s,
       attackers: s.attackers.filter((at) => at.id !== hit.id),
       typed: emptyType(s.lang),
-      score: s.score + Array.from(hit.word.text).length * 12 + s.wave * 3,
+      score: s.score + points,
+      combo,
+      maxCombo: Math.max(s.maxCombo, combo),
       fxSeq: s.fxSeq + 1,
+      fx: { id: hit.id, xPct, laneYPct: hit.laneYPct, points, combo, text: hit.word.text },
     };
   }
 
-  if (s.attackers.some((at) => textPrefixMatches(txt, at.word.text, s.lang))) {
-    return { ...s, typed: nextTyped };
+  if (arcadeMatchesAny(nextTyped, s.attackers.map((at) => at.word.text))) {
+    return { ...s, typed: nextTyped, fx: null };
   }
 
-  return { ...s, typed: emptyType(s.lang), shake: s.shake + 1 };
+  // 오타 — 이전 정상 입력은 유지 + 콤보 리셋
+  return { ...s, typed: s.typed, combo: 0, shake: s.shake + 1, fx: null };
 }
 
 export { MAX_HP };

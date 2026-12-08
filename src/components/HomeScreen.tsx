@@ -1,5 +1,6 @@
 import { useSettingsStore } from "../store/useSettingsStore";
 import { useProgressStore } from "../store/useProgressStore";
+import { useArcadeBestStore, type ArcadeGameId } from "../store/useArcadeBestStore";
 import { overallStat } from "../lib/progress";
 import type { Lang } from "../typing/engine";
 import { Mascot } from "./Mascot";
@@ -60,6 +61,7 @@ export function HomeScreen({ onQuick, onPractice, onGame }: { onQuick: () => voi
   const targetLang = useSettingsStore((s) => s.targetLang);
   const setTargetLang = useSettingsStore((s) => s.setTargetLang);
   const best = useProgressStore((s) => s.best);
+  const arcadeBest = useArcadeBestStore((s) => s.scores);
   const overall = overallStat(targetLang, best);
   const t = TEXT[uiLang];
 
@@ -122,6 +124,7 @@ export function HomeScreen({ onQuick, onPractice, onGame }: { onQuick: () => voi
         <div className="grid grid-cols-2 gap-3">
           {GAMES.map((g) => {
             const info = g[uiLang];
+            const bestScore = arcadeBest[`${g.id as ArcadeGameId}:${targetLang}`] ?? 0;
             return (
               <button
                 key={g.id}
@@ -130,7 +133,14 @@ export function HomeScreen({ onQuick, onPractice, onGame }: { onQuick: () => voi
                 className="relative flex flex-col gap-1 rounded-2xl px-4 py-4 text-left transition-all enabled:hover:-translate-y-0.5 disabled:opacity-45"
                 style={{ background: "var(--color-bg-card)", border: `1px solid ${g.ready ? "var(--color-border-default)" : "var(--color-border-subtle)"}` }}
               >
-                <span className="text-3xl" style={{ filter: g.ready ? `drop-shadow(0 0 10px ${g.accent}66)` : "none" }}>{g.emoji}</span>
+                <div className="flex w-full items-start justify-between">
+                  <span className="text-3xl" style={{ filter: g.ready ? `drop-shadow(0 0 10px ${g.accent}66)` : "none" }}>{g.emoji}</span>
+                  {bestScore > 0 && (
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums" style={{ background: "var(--color-bg-elevated)", color: "#fbbf24", border: "1px solid var(--color-border-subtle)" }}>
+                      🏆 {bestScore}
+                    </span>
+                  )}
+                </div>
                 <span className="mt-1 text-base font-bold" style={{ color: "var(--color-text-hero)" }}>{info.name}</span>
                 <span className="text-[11px] leading-snug" style={{ color: "var(--color-text-muted)" }}>{info.desc}</span>
                 {!g.ready && <span className="absolute right-3 top-3 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: "var(--color-bg-elevated)", color: "var(--color-text-tertiary)" }}>{t.soon}</span>}

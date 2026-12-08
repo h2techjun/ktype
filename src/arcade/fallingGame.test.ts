@@ -36,10 +36,21 @@ describe("별똥별 — 한글", () => {
     s = keyKo(s, "ㄱ"); // 삭
     expect(s.shake).toBe(0);
   });
-  it("틀린 자모는 입력 초기화", () => {
-    let s = keyKo(withFaller("ko", "별"), "ㅁ");
-    expect(typeText(s.typed)).toBe("");
+  it("틀린 자모는 이전 정상 입력을 유지하고 한 타만 거부한다", () => {
+    let s = typeKo(withFaller("ko", "사과"), "사");
+    s = keyKo(s, "ㅁ"); // 오타
+    expect(typeText(s.typed)).toBe("사");
     expect(s.shake).toBeGreaterThan(0);
+    expect(s.combo).toBe(0);
+  });
+  it("천지인 모음 조합 중간 단계(ㅣ→ㅏ)는 오타로 튕기지 않는다", () => {
+    let s = withFaller("ko", "사과");
+    s = fallingReducer(s, { t: "tap", tap: "ㅅㅎ", nowMs: 100 }); // ㅅ
+    s = fallingReducer(s, { t: "tap", tap: "ㅣ", nowMs: 160 }); // 시 (ㅏ 조합 중)
+    expect(s.shake).toBe(0);
+    s = fallingReducer(s, { t: "tap", tap: "ㆍ", nowMs: 220 }); // 사
+    expect(typeText(s.typed)).toBe("사");
+    expect(s.shake).toBe(0);
   });
 });
 
