@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useGameStore } from "../store/useGameStore";
+import { useGameStore, activeElapsedMs } from "../store/useGameStore";
 import { useProgressStore, isBetter } from "../store/useProgressStore";
 import { useSettingsStore, resolveKeyLayout } from "../store/useSettingsStore";
 import { nextExpectedJamo } from "../hangul/ime";
@@ -122,6 +122,8 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
   const errorKeys = useGameStore((s) => s.errorKeys);
   const combo = useGameStore((s) => s.combo);
   const startMs = useGameStore((s) => s.startMs);
+  const elapsedActiveMs = useGameStore((s) => s.elapsedActiveMs);
+  const itemStartMs = useGameStore((s) => s.itemStartMs);
   const nowMs = useGameStore((s) => s.nowMs);
   const stage = useGameStore((s) => s.currentStage());
   const itemDone = useGameStore((s) => s.itemDone);
@@ -141,7 +143,7 @@ function QuickTyping({ uiLang }: { uiLang: Lang }) {
   const target = item?.text ?? "";
   const nextItem = stage.items[itemIndex + 1];
   const started = startMs != null;
-  const elapsed = started ? nowMs - startMs : 0;
+  const elapsed = activeElapsedMs({ elapsedActiveMs, itemStartMs, nowMs });
   const speed = computeSpeed(correctKeys, elapsed);
   const accuracy = computeAccuracy(correctKeys, errorKeys);
   const nextJamo = lang === "ko" ? nextExpectedJamo(target, typed.ime) : null;
@@ -297,10 +299,11 @@ function QuickResult({ uiLang, onAgain, onGames, onPractice }: { uiLang: Lang; o
   const correctKeys = useGameStore((s) => s.correctKeys);
   const errorKeys = useGameStore((s) => s.errorKeys);
   const maxCombo = useGameStore((s) => s.maxCombo);
-  const startMs = useGameStore((s) => s.startMs);
+  const elapsedActiveMs = useGameStore((s) => s.elapsedActiveMs);
+  const itemStartMs = useGameStore((s) => s.itemStartMs);
   const nowMs = useGameStore((s) => s.nowMs);
 
-  const elapsed = startMs != null ? nowMs - startMs : 0;
+  const elapsed = activeElapsedMs({ elapsedActiveMs, itemStartMs, nowMs });
   const speed = computeSpeed(correctKeys, elapsed);
   const accuracy = computeAccuracy(correctKeys, errorKeys);
   const tier = speedTier(speed.cpm);

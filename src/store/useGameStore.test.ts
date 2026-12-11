@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useGameStore } from "./useGameStore";
+import { useGameStore, activeElapsedMs } from "./useGameStore";
 import { DUBEOLSIK_LAYOUT } from "../hangul/dubeolsik";
 import { jamoSequence } from "../hangul/ime";
 import { typeText } from "../typing/engine";
@@ -58,13 +58,32 @@ describe("연습 — 한글", () => {
     expect(store().itemIndex).toBe(1);
     expect(text()).toBe(next);
   });
-  it("보여주기 시간은 타자 시간에서 제외된다(startMs 가 밀린다)", () => {
+  it("문장 완료 시 타수 타이머가 멈추고, 다음 문장 첫 키 입력부터 이어서 계산된다", () => {
     store().startStage("ko-word-daily", "ko");
-    typeKo("사과");
-    const before = store().startMs!;
-    useGameStore.setState({ holdStartMs: store().holdStartMs! - 500 });
+    // 문장 1 입력 시작 → 완료
+    typeKo("사");
+    expect(store().itemStartMs).not.toBeNull();
+    useGameStore.setState({ itemStartMs: Date.now() - 1000 });
+    typeKo("과");
+    expect(store().itemDone).toBe(true);
+    expect(store().itemStartMs).toBeNull(); // 문장 종료 → 즉시 타이머 정지
+    const afterFirst = activeElapsedMs(store());
+    expect(afterFirst).toBeGreaterThanOrEqual(1000);
+
+    // 보여주기 구간 + 다음 문장 넘긴 뒤 대기 중 tick()이 돌아도 시간은 멈춰 있다
+    store().tick();
+    expect(activeElapsedMs(store())).toBe(afterFirst);
     store().advanceItem();
-    expect(store().startMs! - before).toBeGreaterThanOrEqual(500);
+    expect(store().itemStartMs).toBeNull();
+    useGameStore.setState({ nowMs: Date.now() + 5000 });
+    expect(activeElapsedMs(store())).toBe(afterFirst);
+
+    // 다음 문장 첫 키 입력 → 타이머 재개되어 이전 시간에 이어서 누적
+    const nextFirst = jamoSequence(store().currentTarget())[0];
+    pressKo(nextFirst);
+    expect(store().itemStartMs).not.toBeNull();
+    useGameStore.setState({ itemStartMs: Date.now() - 500, nowMs: Date.now() });
+    expect(activeElapsedMs(store())).toBeGreaterThanOrEqual(afterFirst + 500);
   });
 });
 

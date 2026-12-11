@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useGameStore } from "../store/useGameStore";
+import { useGameStore, activeElapsedMs } from "../store/useGameStore";
 import { stagesFor } from "../data";
 import { useProgressStore, isBetter } from "../store/useProgressStore";
 import { useSettingsStore } from "../store/useSettingsStore";
@@ -39,14 +39,15 @@ export function ResultCard() {
   const correctKeys = useGameStore((s) => s.correctKeys);
   const errorKeys = useGameStore((s) => s.errorKeys);
   const maxCombo = useGameStore((s) => s.maxCombo);
-  const startMs = useGameStore((s) => s.startMs);
+  const elapsedActiveMs = useGameStore((s) => s.elapsedActiveMs);
+  const itemStartMs = useGameStore((s) => s.itemStartMs);
   const nowMs = useGameStore((s) => s.nowMs);
   const startStage = useGameStore((s) => s.startStage);
   const backToSelect = useGameStore((s) => s.backToSelect);
   const lang = useGameStore((s) => s.lang); // 타이핑 언어(다시 시작 시 전달)
   const uiLang = useSettingsStore((s) => s.uiLang); // 표시 언어
 
-  const elapsed = startMs != null ? nowMs - startMs : 0;
+  const elapsed = activeElapsedMs({ elapsedActiveMs, itemStartMs, nowMs });
   const speed = computeSpeed(correctKeys, elapsed);
   const accuracy = computeAccuracy(correctKeys, errorKeys);
   const star = stars(accuracy, speed.cpm);

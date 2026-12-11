@@ -34,6 +34,10 @@ interface GameState {
   typed: TypeState;
   // 통계
   startMs: number | null;
+  /** 현재 문장(항목)을 첫 글자 치기 시작한 시각. 문장이 끝나거나 다음 문장 대기 중이면 null(타이머 정지). */
+  itemStartMs: number | null;
+  /** 이전 문장들에서 실제로 타이핑한 누적 시간(ms). */
+  elapsedActiveMs: number;
   nowMs: number;
   keystrokes: number;
   correctKeys: number;
@@ -74,6 +78,8 @@ const freshState = (lang: Lang) => ({
   itemIndex: 0,
   typed: emptyType(lang),
   startMs: null as number | null,
+  itemStartMs: null as number | null,
+  elapsedActiveMs: 0,
   nowMs: 0,
   keystrokes: 0,
   correctKeys: 0,
@@ -145,7 +151,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   backToSelect: () => set({ phase: "select", stageId: null, customStage: null, ...freshState(get().lang) }),
 
   tick: () => {
-    if (get().phase === "playing" && get().startMs !== null) set({ nowMs: now() });
+    const s = get();
+    // 현재 문장을 치는 중(itemStartMs !== null && !itemDone)일 때만 시간이 흐른다.
+    if (s.phase === "playing" && s.itemStartMs !== null && !s.itemDone) {
+      set({ nowMs: now() });
+    }
   },
 
   advanceItem: () => {
@@ -153,12 +163,12 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (s.phase !== "playing" || !s.itemDone) return;
     const stage = s.currentStage();
     if (!stage) return;
-    // 보여주기 구간은 타자 시간이 아니다 — 시작 시각을 그만큼 뒤로 밀어 속도에서 제외한다.
-    const held = s.holdStartMs != null ? now() - s.holdStartMs : 0;
-    const startMs = s.startMs != null ? s.startMs + held : null;
+    // 문장 완성 순간 이미 타이머가 정지(itemStartMs=null)되어 있으므로
+    // 보여주기 구간과 다음 문장 시작 전 대기 시간은 타자 시간에 포함되지 않는다.
     const lastItem = s.itemIndex + 1 >= stage.items.length;
     set({
-      startMs, nowMs: now(),
+      itemStartMs: null,
+      nowMs: now(),
       phase: lastItem ? "done" : "playing",
       itemIndex: lastItem ? s.itemIndex : s.itemIndex + 1,
       typed: emptyType(s.lang),
@@ -231,6 +241,16 @@ export function revertToCorrect(s: TypeState, target: string): TypeState {
  *  오타 정책 = 자동 리셋. 틀린 입력은 버리고 오타만 집계해, 백스페이스 없이 바로
  *  정타를 다시 칠 수 있다(초보는 백스페이스 위치도 헤맨다 — 마스터 지시).
  *  완성 정책 = 보여주기. 마지막 글자가 조합되는 것까지 화면에 남긴 뒤 넘어간다. */
+/** 실제 타이핑 경과 시간(ms) — 문장을 치는 동안만 누적되고, 문장 종료~다음 문장 시작 전에는 멈춘다. */
+export function activeElapsedMs(s: {
+  elapsedActiveMs: number;
+  itemStartMs: number | null;
+  nowMs: number;
+}): number {
+  if (s.itemStartMs === null) return s.elapsedActiveMs;
+  return s.elapsedActiveMs + Math.max(0, s.nowMs - s.itemStartMs);
+}
+
 function commitInput(nextTyped: TypeState): void {
   const set = useGameStore.setState;
   const s = useGameStore.getState();
@@ -239,7 +259,9 @@ function commitInput(nextTyped: TypeState): void {
   const target = stage.items[s.itemIndex]?.text ?? "";
   const lang = s.lang;
 
-  const startMs = s.startMs ?? now();
+  const ts = now();
+  const startMs = s.startMs ?? ts;
+  const itemStartMs = s.itemStartMs ?? ts;
   const after = typeText(nextTyped);
   const wrong = hasTypeError(nextTyped, target);
   const hitSeq = s.hitSeq + 1;
@@ -247,11 +269,10 @@ function commitInput(nextTyped: TypeState): void {
 
   if (wrong) {
     const cells = Array.from(after);
-    const ts = now();
     set({
       typed: revertToCorrect(nextTyped, target),
       keystrokes, errorKeys: s.errorKeys + 1, combo: 0,
-      startMs, nowMs: ts,
+      startMs, itemStartMs, nowMs: ts,
       lastWrong: cells[cells.length - 1] ?? null,
       lastErrorMs: ts,
       lastHit: "error", hitSeq,
@@ -271,11 +292,15 @@ function commitInput(nextTyped: TypeState): void {
   }
 
   if (textComplete(after, target, lang)) {
+    const itemDuration = Math.max(0, ts - itemStartMs);
     set({
       typed: nextTyped, keystrokes, correctKeys, combo, maxCombo, itemPrevCorrect,
       correctSyllables: s.correctSyllables + Array.from(target).length,
-      startMs, nowMs: now(),
-      itemDone: true, holdStartMs: now(),
+      startMs,
+      itemStartMs: null, // 문장 끝 → 타수 타이머 즉시 정지
+      elapsedActiveMs: s.elapsedActiveMs + itemDuration,
+      nowMs: ts,
+      itemDone: true, holdStartMs: ts,
       lastHit: "complete", hitSeq,
     });
     return;
@@ -284,6 +309,6 @@ function commitInput(nextTyped: TypeState): void {
   const lastHit: HitKind = syllableCompleted ? "correct" : "key";
   set({
     typed: nextTyped, keystrokes, correctKeys, combo, maxCombo,
-    itemPrevCorrect, startMs, nowMs: now(), lastErrorMs: null, lastHit, hitSeq,
+    itemPrevCorrect, startMs, itemStartMs, nowMs: ts, lastErrorMs: null, lastHit, hitSeq,
   });
 }

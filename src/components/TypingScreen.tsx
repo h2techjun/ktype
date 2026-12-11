@@ -1,4 +1,4 @@
-import { useGameStore } from "../store/useGameStore";
+import { useGameStore, activeElapsedMs } from "../store/useGameStore";
 import { useSettingsStore, resolveKeyLayout } from "../store/useSettingsStore";
 import { nextExpectedJamo } from "../hangul/ime";
 import { SHIFT_JAMO, shiftBase } from "../hangul/dubeolsik";
@@ -35,7 +35,8 @@ export function TypingScreen() {
   const correctKeys = useGameStore((s) => s.correctKeys);
   const errorKeys = useGameStore((s) => s.errorKeys);
   const combo = useGameStore((s) => s.combo);
-  const startMs = useGameStore((s) => s.startMs);
+  const elapsedActiveMs = useGameStore((s) => s.elapsedActiveMs);
+  const itemStartMs = useGameStore((s) => s.itemStartMs);
   const nowMs = useGameStore((s) => s.nowMs);
   const stage = useGameStore((s) => s.currentStage());
   const itemDone = useGameStore((s) => s.itemDone);
@@ -54,7 +55,7 @@ export function TypingScreen() {
   const item = stage.items[itemIndex];
   const target = item?.text ?? "";
   const nextItem = stage.items[itemIndex + 1];
-  const elapsed = startMs != null ? nowMs - startMs : 0;
+  const elapsed = activeElapsedMs({ elapsedActiveMs, itemStartMs, nowMs });
   const speed = computeSpeed(correctKeys, elapsed);
   const accuracy = computeAccuracy(correctKeys, errorKeys);
   const nextJamo = lang === "ko" ? nextExpectedJamo(target, typed.ime) : null;
