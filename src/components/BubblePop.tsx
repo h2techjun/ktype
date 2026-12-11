@@ -1,194 +1,330 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { bubbleReducer, initBubble, BUBBLE_DURATION, type Bubble } from "../arcade/bubbleGame";
 import { useGameLoop } from "../arcade/useGameLoop";
 import { useArcadeInput, arcadeVirtualKey, arcadeTap } from "../arcade/useArcadeInput";
 import { typeText, textPrefixMatches, type Lang } from "../typing/engine";
 import { gameLabels } from "../arcade/labels";
+import { calcAccuracy, calcArcadeRank, calcCpm, feverTierOf } from "../arcade/arcadeCore";
 import { useIsTouch } from "../lib/useIsTouch";
 import { useSettingsStore, resolveKeyLayout } from "../store/useSettingsStore";
 import { useArcadeBestStore } from "../store/useArcadeBestStore";
 import { sound } from "../lib/sound";
 import { shareResult } from "../lib/share";
 import { ArcadeField, ArcadeInputBar, TOUCH_FIELD_SCALE } from "./ArcadeShell";
-import { Mascot, type Mood } from "./Mascot";
-import { SoundToggle, GlossToggle } from "./ToolbarControls";
-import { BurstLayer, FeverBadge, BestScoreBanner, useRetryOnEnter, type BurstItem } from "./ArcadeFx";
+import {
+  BannerToast,
+  BurstLayer,
+  FeverBadge,
+  GameOverOverlay,
+  PauseOverlay,
+  ReadyOverlay,
+  useRetryOnEnter,
+  wordKindVisual,
+} from "./ArcadeFx";
+import { useArcadeSession } from "./useArcadeSession";
 
 const FIELD_H = 440;
-const COLORS = ["#128fe8", "#38bdf8", "#10b981", "#f59e0b", "#ec4899"];
+const ACCENT = "#22d3ee";
+// WCAG AA(>=4.7:1) 대비를 보장하는 어두운 보석 톤 버블 팔레트
+const BUBBLE_TONES = [
+  { fill: "#0e4d64", border: "#22d3ee" },
+  { fill: "#134263", border: "#38bdf8" },
+  { fill: "#064e3b", border: "#34d399" },
+  { fill: "#2e2870", border: "#818cf8" },
+];
 
 export function BubblePop({ onExit, uiLang, targetLang }: { onExit: () => void; uiLang: Lang; targetLang: Lang }) {
   const lang = targetLang;
   const [s, dispatch] = useReducer(bubbleReducer, lang, initBubble);
-  const [mood, setMood] = useState<Mood>("idle");
-  const [shakeOn, setShakeOn] = useState(false);
-  const [bursts, setBursts] = useState<BurstItem[]>([]);
-  const [isNewBest, setIsNewBest] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
-  const uidRef = useRef(1);
+  const [isNewBest, setIsNewBest] = useState(false);
+
   const touch = useIsTouch();
   const layout = resolveKeyLayout(useSettingsStore((st) => st.keyLayout), touch);
   const showGloss = useSettingsStore((st) => st.showGloss);
   const bestScore = useArcadeBestStore((st) => st.scores[`bubble:${lang}`] ?? 0);
+  const legacyBest = useArcadeBestStore((st) => st.legacyScores[`bubble:${lang}`] ?? 0);
+
   const typedText = typeText(s.typed);
   const L = gameLabels(uiLang);
-  const timeRatio = s.timeLeftMs / BUBBLE_DURATION;
+  const tier = feverTierOf(s.combo);
+  const cpm = calcCpm(s.stats);
+  const acc = calcAccuracy(s.stats);
+  const rank = calcArcadeRank(s.stats, touch, "bubble");
+  const timeRatio = Math.min(1, s.timeLeftMs / BUBBLE_DURATION);
 
-  useArcadeInput(lang, dispatch);
-  useGameLoop((dt) => dispatch({ t: "tick", dt }), s.status === "playing");
+  const session = useArcadeSession({
+    status: s.status,
+    fxSeq: s.fxSeq,
+    fxEvents: s.fxEvents,
+    accentColor: ACCENT,
+    labels: L,
+    survival: false,
+  });
+
+  const lockedBubble = useMemo(() => {
+    if (s.bubbles.length === 0) return null;
+    if (typedText) {
+      const matched = s.bubbles.find((b) => textPrefixMatches(typedText, b.word.text, lang));
+      if (matched) return matched;
+    }
+    return s.bubbles[0];
+  }, [s.bubbles, typedText, lang]);
+
+  useArcadeInput(lang, dispatch, {
+    active: s.status === "playing" && session.phase !== "paused",
+    ready: session.phase === "ready",
+    onStart: session.startPlay,
+    onTogglePause: session.phase === "ready" ? undefined : session.togglePause,
+  });
+  useGameLoop((dt) => dispatch({ t: "tick", dt }), session.running);
 
   const handleRetry = useCallback(() => {
     setShareMsg(null);
     setIsNewBest(false);
-    setBursts([]);
+    session.resetSession();
     dispatch({ t: "reset" });
-  }, []);
+  }, [session]);
   useRetryOnEnter(s.status === "over", handleRetry);
-
-  useEffect(() => {
-    if (!s.fx) return;
-    if (s.fx.combo >= 2) sound.combo(s.fx.combo);
-    else sound.correct();
-    setMood("happy");
-    const uid = uidRef.current++;
-    const color = s.fx.combo >= 5 ? "#fbbf24" : COLORS[s.fx.id % COLORS.length];
-    const item: BurstItem = {
-      uid,
-      xPct: s.fx.xPct,
-      y: s.fx.yPct,
-      yUnit: "%",
-      points: s.fx.points,
-      combo: s.fx.combo,
-      color,
-    };
-    setBursts((prev) => [...prev.slice(-6), item]);
-    const t1 = window.setTimeout(() => setMood("idle"), 350);
-    const t2 = window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.uid !== uid)), 680);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [s.fx]);
-
-  useEffect(() => {
-    if (s.shake === 0) return;
-    sound.error();
-    setMood("oops");
-    setShakeOn(true);
-    const t1 = window.setTimeout(() => setShakeOn(false), 220);
-    const t2 = window.setTimeout(() => setMood("idle"), 400);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [s.shake]);
 
   useEffect(() => {
     if (s.status !== "over") return;
     sound.complete();
-    setIsNewBest(useArcadeBestStore.getState().recordScore("bubble", lang, s.score));
-  }, [s.status, lang, s.score]);
+    const newBest = useArcadeBestStore.getState().recordRun("bubble", lang, {
+      score: s.score,
+      cpm,
+      accuracy: acc,
+      rank,
+      maxCombo: s.maxCombo,
+      cleared: s.popped,
+    });
+    setIsNewBest(newBest);
+  }, [s.status, lang, s.score, cpm, acc, rank, s.maxCombo, s.popped]);
 
   const onShare = async () => {
-    const text = ["한글 타자 · K-Type 🫧 버블 팝", `${s.popped}개 · 점수 ${s.score} · 최대 콤보 ${s.maxCombo}`, "https://workmate.tools/ktype"].join("\n");
+    const text = [
+      `K-Type 🫧 ${uiLang === "en" ? "Bubble Pop" : "버블 팝"} [${rank}]`,
+      `${s.popped} ${L.popped} · ${L.score} ${s.score} · ${cpm} ${L.cpm} · ${acc}%`,
+      "https://workmate.tools/ktype",
+    ].join("\n");
     const r = await shareResult(text);
-    setShareMsg(r === "failed" ? "공유 실패" : r === "shared" ? "공유됨 ✓" : "복사됨 ✓");
+    setShareMsg(r === "failed" ? L.failed : r === "shared" ? L.shared : L.copied);
   };
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-3 px-4 py-4">
+    <div className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col gap-2.5 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <button onClick={onExit} className="rounded-lg px-3 py-1.5 text-sm" style={{ color: "var(--color-text-tertiary)", border: "1px solid var(--color-border-subtle)" }}>← {L.home}</button>
-        <div className="flex items-center gap-2.5 text-sm">
-          <FeverBadge combo={s.combo} />
-          <span style={{ color: "var(--color-text-secondary)" }}>{L.popped} <b style={{ color: "var(--color-text-hero)" }}>{s.popped}</b></span>
-          <span className="tabular-nums font-bold" style={{ color: "var(--color-text-hero)" }}>{s.score}</span>
-          <GlossToggle uiLang={uiLang} />
-          <SoundToggle uiLang={uiLang} />
+        <button
+          type="button"
+          onClick={onExit}
+          className="min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-semibold"
+          style={{ color: "var(--color-text-secondary)", border: "1px solid var(--color-border-default)" }}
+        >
+          ← {L.home}
+        </button>
+        <div className="flex flex-col items-center">
+          <span className="text-xl font-black tabular-nums leading-tight" style={{ color: "var(--color-text-hero)" }}>
+            {s.score.toLocaleString()}
+          </span>
+          <span className="text-[11px] font-semibold tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
+            {L.popped} {s.popped} · {cpm} {L.cpm}
+          </span>
         </div>
+        <button
+          type="button"
+          onClick={session.togglePause}
+          disabled={s.status === "over" || session.phase === "ready"}
+          aria-label={L.pauseBtn}
+          className="min-h-[44px] min-w-[44px] rounded-xl px-3 text-sm font-bold disabled:opacity-40"
+          style={{ color: "var(--color-text-secondary)", border: "1px solid var(--color-border-default)" }}
+        >
+          ⏸
+        </button>
       </div>
 
-      <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--color-bg-card)" }}>
-        <div className="h-full rounded-full transition-[width] duration-100" style={{ width: `${timeRatio * 100}%`, background: timeRatio < 0.2 ? "var(--color-danger)" : "var(--color-success)" }} />
+      <div className="flex items-center gap-2.5">
+        <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--color-bg-card)" }}>
+          <div
+            className="h-full rounded-full transition-[width] duration-100"
+            style={{
+              width: `${timeRatio * 100}%`,
+              background: s.timeLeftMs <= 8000 ? "var(--color-danger)" : ACCENT,
+            }}
+          />
+        </div>
+        <span className="w-10 text-right text-xs font-bold tabular-nums" style={{ color: s.timeLeftMs <= 8000 ? "#f87171" : "var(--color-text-secondary)" }}>
+          {Math.ceil(s.timeLeftMs / 1000)}s
+        </span>
+        <FeverBadge combo={s.combo} labels={L} />
       </div>
 
       <ArcadeField
         height={FIELD_H}
         scale={touch ? TOUCH_FIELD_SCALE : 1}
-        fever={s.combo >= 5}
-        shake={shakeOn}
-        background="radial-gradient(120% 90% at 50% 100%, #0d1a24 0%, #07080b 70%)"
+        feverTier={tier}
+        danger={s.timeLeftMs <= 8000 && s.status === "playing"}
+        shake={session.shakeOn}
+        background="radial-gradient(120% 90% at 50% 100%, #0b1c26 0%, #07080b 72%)"
         overlay={
           s.status === "over" ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 backdrop-blur-sm" style={{ background: "rgba(7,8,11,0.86)" }}>
-              <Mascot mood="celebrate" size={68} />
-              <div className="text-lg font-bold" style={{ color: "var(--color-text-hero)" }}>{L.timeUp}</div>
-              <BestScoreBanner best={bestScore} isNewBest={isNewBest} uiLang={uiLang} />
-              <div className="flex items-center gap-6">
-                <div className="flex flex-col items-center"><span className="text-3xl font-extrabold tabular-nums" style={{ color: "var(--color-accent-hover)" }}>{s.score}</span><span className="text-xs" style={{ color: "var(--color-text-tertiary)" }}>{L.score}</span></div>
-                <div className="flex flex-col items-center"><span className="text-3xl font-extrabold tabular-nums" style={{ color: "var(--color-text-hero)" }}>{s.popped}</span><span className="text-xs" style={{ color: "var(--color-text-tertiary)" }}>{L.popped}</span></div>
-                <div className="flex flex-col items-center"><span className="text-3xl font-extrabold tabular-nums" style={{ color: "#fbbf24" }}>{s.maxCombo}×</span><span className="text-xs" style={{ color: "var(--color-text-tertiary)" }}>{L.maxCombo}</span></div>
-              </div>
-              <div className="flex w-64 flex-col gap-2">
-                <button onClick={handleRetry} className="ktype-btn-hard w-full rounded-xl py-3 text-base font-bold" style={{ background: "var(--color-accent)", color: "#fff" }}>
-                  {L.retry} <span className="ml-1 text-xs opacity-80">Enter ↵</span>
-                </button>
-                <div className="flex gap-2">
-                  <button onClick={onShare} className="flex-1 rounded-xl py-2.5 text-sm active:scale-95" style={{ background: "var(--color-bg-elevated)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}>{shareMsg ?? L.share}</button>
-                  <button onClick={onExit} className="flex-1 rounded-xl py-2.5 text-sm active:scale-95" style={{ background: "var(--color-bg-elevated)", color: "var(--color-text-secondary)", border: "1px solid var(--color-border-subtle)" }}>{L.home}</button>
-                </div>
-              </div>
-            </div>
+            <GameOverOverlay
+              title={L.timeUp}
+              score={s.score}
+              subLabel={L.popped}
+              subValue={s.popped}
+              maxCombo={s.maxCombo}
+              cpm={cpm}
+              accuracy={acc}
+              rank={rank}
+              best={bestScore}
+              legacyBest={legacyBest}
+              isNewBest={isNewBest}
+              celebrate
+              shareMsg={shareMsg}
+              labels={L}
+              onRetry={handleRetry}
+              onShare={onShare}
+              onExit={onExit}
+            />
+          ) : session.phase === "paused" ? (
+            <PauseOverlay
+              labels={L}
+              uiLang={uiLang}
+              onResume={session.togglePause}
+              onRestart={handleRetry}
+              onExit={onExit}
+            />
+          ) : session.phase === "ready" ? (
+            <ReadyOverlay labels={L} touch={touch} accent={ACCENT} onStart={session.startPlay} />
           ) : null
         }
       >
+        <TankBackdrop />
         {s.bubbles.map((b) => (
-          <BubbleView key={b.id} bubble={b} color={COLORS[b.id % COLORS.length]} typedText={typedText} lang={lang} showGloss={showGloss} />
+          <BubbleView
+            key={b.id}
+            bubble={b}
+            tone={BUBBLE_TONES[b.id % BUBBLE_TONES.length]}
+            typedText={typedText}
+            lang={lang}
+            isLocked={Boolean(typedText && lockedBubble?.id === b.id)}
+          />
         ))}
-        <BurstLayer items={bursts} />
+        <BurstLayer items={session.bursts} />
+        <BannerToast banner={session.banner} />
       </ArcadeField>
 
       <ArcadeInputBar
-        mood={mood}
+        mood={session.mood}
+        typed={s.typed}
         typedText={typedText}
         hint={L.hintBubble}
         lang={lang}
         uiLang={uiLang}
         layout={layout}
-        onKey={arcadeVirtualKey(dispatch)}
-        onTap={arcadeTap(dispatch)}
+        lockedWord={lockedBubble?.word ?? null}
+        showGloss={showGloss}
+        shake={session.inputShake}
+        clearLabel={L.clearInput}
+        onClear={() => {
+          sound.clearBuf();
+          dispatch({ t: "clear" });
+        }}
+        onKey={arcadeVirtualKey(dispatch, session.startPlay)}
+        onTap={arcadeTap(dispatch, session.startPlay)}
         showKeyboard={touch}
       />
     </div>
   );
 }
 
-function BubbleView({ bubble, color, typedText, lang, showGloss }: { bubble: Bubble; color: string; typedText: string; lang: Lang; showGloss: boolean }) {
-  const isTarget = typedText !== "" && textPrefixMatches(typedText, bubble.word.text, lang);
-  const typedLen = isTarget ? Array.from(typedText).length : 0;
+function BubbleView({
+  bubble,
+  tone,
+  typedText,
+  lang,
+  isLocked,
+}: {
+  bubble: Bubble;
+  tone: { fill: string; border: string };
+  typedText: string;
+  lang: Lang;
+  isLocked: boolean;
+}) {
+  const isCandidate = typedText !== "" && textPrefixMatches(typedText, bubble.word.text, lang);
+  const typedLen = isCandidate ? Array.from(typedText).length : 0;
   const cells = Array.from(bubble.word.text);
-  const size = 50 + cells.length * 16;
+  const size = 58 + cells.length * 14;
+  const kv = wordKindVisual(bubble.kind);
+  const fill = kv ? kv.bg : tone.fill;
+  const borderColor = isLocked ? "#fde047" : kv ? kv.border : tone.border;
 
   return (
     <div
-      className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full px-1 text-center font-bold"
-      style={{
-        left: `${bubble.xPct}%`, top: `${bubble.yPct}%`, width: size, height: size,
-        background: `radial-gradient(circle at 35% 30%, ${color}cc, ${color}55)`,
-        border: `2px solid ${isTarget ? "#fff" : color}`,
-        boxShadow: isTarget ? `0 0 20px -2px ${color}` : `0 0 12px -6px ${color}`,
-      }}
+      className="absolute -translate-x-1/2 -translate-y-1/2"
+      style={{ left: `${bubble.xPct}%`, top: `${bubble.yPct}%`, width: size, height: size }}
     >
-      <span className="text-lg leading-tight">
-        {cells.map((ch, i) => (
-          <span key={i} style={{ color: i < typedLen ? "#fff" : "var(--color-text-hero)" }}>{ch}</span>
-        ))}
-      </span>
-      {showGloss && bubble.word.gloss && (
-        <span className="max-w-full truncate text-[10px] font-medium leading-tight" style={{ color: "#e2e8f0" }}>
-          {bubble.word.gloss}
-        </span>
+      {isLocked && (
+        <span
+          className="ktype-lock-spin pointer-events-none absolute left-1/2 top-1/2 rounded-full"
+          style={{
+            width: size + 12,
+            height: size + 12,
+            border: "2px dashed #fde047",
+          }}
+          aria-hidden
+        />
       )}
+      <div
+        className="relative flex h-full w-full flex-col items-center justify-center rounded-full px-1 text-center font-bold"
+        style={{
+          background: `radial-gradient(circle at 30% 28%, rgba(255,255,255,0.22) 0%, ${fill} 48%, #071018 100%)`,
+          border: `2px ${kv?.borderStyle ?? "solid"} ${borderColor}`,
+          boxShadow: isLocked ? `0 0 20px -2px ${borderColor}` : `0 0 10px -5px ${borderColor}`,
+        }}
+      >
+        {kv && (
+          <span className="text-xs leading-none" aria-hidden>
+            {kv.icon}
+          </span>
+        )}
+        <span className="text-lg leading-tight" style={{ color: "#ffffff" }}>
+          {cells.map((ch, i) => (
+            <span
+              key={i}
+              style={{
+                color: i < typedLen ? "#7dd3fc" : "#ffffff",
+                textDecoration: i < typedLen ? "underline" : undefined,
+                textUnderlineOffset: "3px",
+                textDecorationThickness: "2px",
+              }}
+            >
+              {ch}
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   );
 }
+
+const TankBackdrop = memo(function TankBackdrop() {
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden>
+      {Array.from({ length: 16 }, (_, i) => (
+        <span
+          key={i}
+          className="absolute rounded-full"
+          style={{
+            left: `${(i * 41 + 9) % 92}%`,
+            top: `${(i * 59 + 11) % 90}%`,
+            width: 4 + (i % 3) * 3,
+            height: 4 + (i % 3) * 3,
+            border: "1px solid rgba(34, 211, 238, 0.16)",
+            opacity: 0.22,
+          }}
+        />
+      ))}
+    </div>
+  );
+});

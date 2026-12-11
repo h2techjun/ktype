@@ -1,7 +1,8 @@
 import type { TypingStage } from "../types";
 import { makeEnItems } from "./wordsPart1";
+import { EN_SHORT_PART2 } from "./shortPart2";
 
-// 영문 짧은글 — 10개 테마 × 15문장 = 150문장 (전 항목 한국어 뜻 포함).
+// 영문 짧은글 — 18개 테마 × 15문장 = 270문장 (전 항목 한국어 뜻 포함).
 export const EN_SHORT: TypingStage[] = [
   {
     id: "en-short-greet",
@@ -163,4 +164,5 @@ export const EN_SHORT: TypingStage[] = [
       ["Healthy habits build joyful years.", "건강한 습관이 즐거운 세월을 만든다."],
     ]),
   },
+  ...EN_SHORT_PART2,
 ];
